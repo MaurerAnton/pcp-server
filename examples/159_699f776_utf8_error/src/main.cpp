@@ -687,7 +687,11 @@ int main(int argc, char** argv) {
   svr.Post("/_matrix/client/r0/register", [&ctx](const httplib::Request& req,
                                                  httplib::Response& res) {
     auto body = nlohmann::json::parse(req.body, nullptr, false);
-    if (body.is_discarded()) body = nlohmann::json::object();
+    // NEW in 699f7767: body.json_body is None on invalid JSON/UTF-8; the UIAA
+    // path below must return M_NOT_JSON instead of starting a session with an
+    // empty body (upstream `.expect("body is json")` panicked before).
+    const bool body_is_json = !body.is_discarded();
+    if (!body_is_json) body = nlohmann::json::object();
 
     const std::string username = body.value("username", "");
     nlohmann::json auth;
@@ -696,6 +700,13 @@ int main(int argc, char** argv) {
 
     // --- UIAA (b106d139-era flow formalized by c85d363d) -------------------
     if (!auth.contains("type")) {
+      if (!body_is_json) {
+        ruma::respond(res,
+                      nlohmann::json{{"errcode", ruma::errcode(ruma::ErrorKind::NotJson)},
+                                     {"error", "Not json."}},
+                      400);
+        return;
+      }
       // First request without auth: start a session and return 401 + flows.
       std::string session = utils::random_string(256);  // SESSION_ID_LENGTH
       nlohmann::json uiaainfo{
@@ -754,16 +765,22 @@ int main(int argc, char** argv) {
       if (t && *t == *token) current_device = device;
     }
 
-    json body;
-    try {
-      body = json::parse(req.body);
-    } catch (...) {
-      body = json::object();
-    }
+    auto body = json::parse(req.body, nullptr, false);
+    // NEW in 699f7767: invalid JSON/UTF-8 must yield M_NOT_JSON on the UIAA
+    // path (upstream `body.json_body` None check in change_password_route).
+    const bool body_is_json = !body.is_discarded();
+    if (!body_is_json) body = json::object();
     const std::string new_password = body.value("new_password", "");
 
     // UIAA: m.login.password stage with the CURRENT password.
     if (!body.contains("auth")) {
+      if (!body_is_json) {
+        ruma::respond(res,
+                      nlohmann::json{{"errcode", ruma::errcode(ruma::ErrorKind::NotJson)},
+                                     {"error", "Not json."}},
+                      400);
+        return;
+      }
       ruma::respond(res,
                     nlohmann::json{
                         {"completed", json::array()},
@@ -1635,6 +1652,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;
@@ -1646,13 +1664,19 @@ int main(int argc, char** argv) {
       return;
     }
 
-    json body;
-    try {
-      body = json::parse(req.body);
-    } catch (...) {
-      body = json::object();
-    }
+    auto body = json::parse(req.body, nullptr, false);
+    // NEW in 699f7767: invalid JSON/UTF-8 must yield M_NOT_JSON on the UIAA
+    // path (upstream `body.json_body` None check in deactivate_route).
+    const bool body_is_json = !body.is_discarded();
+    if (!body_is_json) body = json::object();
     if (!body.contains("auth")) {
+      if (!body_is_json) {
+        ruma::respond(res,
+                      nlohmann::json{{"errcode", ruma::errcode(ruma::ErrorKind::NotJson)},
+                                     {"error", "Not json."}},
+                      400);
+        return;
+      }
       ruma::respond(res,
                     nlohmann::json{
                         {"completed", json::array()},

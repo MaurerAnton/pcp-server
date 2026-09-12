@@ -11,6 +11,7 @@ const char* errcode(ErrorKind kind) {
     case ErrorKind::NotFound: return "M_NOT_FOUND";
     case ErrorKind::UserDeactivated: return "M_USER_DEACTIVATED";
     case ErrorKind::InvalidParam: return "M_INVALID_PARAM";
+    case ErrorKind::NotJson: return "M_NOT_JSON";
   }
   return "M_UNKNOWN";
 }

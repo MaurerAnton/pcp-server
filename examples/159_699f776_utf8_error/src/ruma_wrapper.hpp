@@ -29,6 +29,7 @@ enum class ErrorKind {
   Unknown,
   NotFound,
   InvalidParam,      // NEW in fa9e127a
+  NotJson,           // NEW in 699f7767 (invalid UTF-8 / non-JSON request body)
   UserDeactivated,   // NEW in b8193984
   MissingToken,
   UnknownToken,
