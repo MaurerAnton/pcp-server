@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <optional>
+#include "ruma_wrapper.hpp"
 #include <string>
 #include <vector>
 
@@ -75,6 +76,7 @@ class Data {
   void room_forget(const std::string& room_id, const std::string& user_id);
   size_t room_users(const std::string& room_id) const;
   std::vector<std::string> rooms_joined(const std::string& user_id) const;
+  bool room_user_joined(const std::string& room_id, const std::string& user_id) const;
 
   // --- PDU graph --------------------------------------------------------------
   std::optional<std::string> pdu_get(const std::string& event_id) const;
@@ -98,6 +100,10 @@ class Data {
   uint64_t last_pdu_index(const std::string& room_id) const;
   /// NEW in 1f292c09: is this room known to us (has any PDU been stored)?
   bool room_exists(const std::string& room_id) const;
+  /// NEW in dcac136: search PDUs in a room by search term
+  std::vector<ruma::SearchResult> search_pdus(const std::string& room_id,
+                                              const std::string& search_term,
+                                              int64_t limit) const;
 
   // --- NEW in 12a8c9ba: federation (server-side PDU serving) -----------------
   /// Current full state of a room as a list of PDU JSON objects.

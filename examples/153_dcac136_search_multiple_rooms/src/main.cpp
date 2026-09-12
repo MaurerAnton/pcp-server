@@ -218,6 +218,75 @@ void search_users_route(Context* ctx, const ruma::SearchUsersRequest& body,
 // Better public room directory (abcce95d): names from room_state, sorted by
 // member count descending.
 // ============================================================================
+
+// NEW in dcac136: search events across multiple rooms
+void search_events_route(Context* ctx,
+                         const std::string& user_id,
+                         const ruma::SearchEventsRequest& body,
+                         httplib::Response& res) {
+  if (!body.search_categories.has_value() ||
+      !body.search_categories->room_events.has_value() ||
+      body.search_categories->room_events->search_term.empty()) {
+    ruma::respond(res,
+                  json{{"errcode", "M_BAD_JSON"},
+                       {"error", "Missing search_term in room_events"}},
+                  400);
+    return;
+  }
+  
+  const auto& search_term = body.search_categories->room_events->search_term;
+  
+  // Determine which rooms to search
+  std::vector<std::string> rooms_to_search;
+  if (body.search_categories->room_events->filter.has_value() &&
+      body.search_categories->room_events->filter->rooms.has_value()) {
+    rooms_to_search = *body.search_categories->room_events->filter->rooms;
+  } else {
+    // Search all joined rooms
+    rooms_to_search = ctx->data->rooms_joined(user_id);
+  }
+  
+  int64_t limit = 10;
+  if (body.search_categories->room_events->filter.has_value() &&
+      body.search_categories->room_events->filter->limit.has_value()) {
+    limit = *body.search_categories->room_events->filter->limit;
+  }
+  
+  // Search events in each room
+  std::vector<ruma::SearchResult> all_results;
+  std::vector<std::string> highlights;
+  
+  for (const auto& room_id : rooms_to_search) {
+    if (!ctx->data->room_user_joined(room_id, user_id)) continue;
+    
+    auto results = ctx->data->search_pdus(room_id, search_term, limit);
+    for (auto& result : results) {
+      result.room_id = room_id;
+      // Create highlight
+      highlights.push_back(result.content);
+      all_results.push_back(std::move(result));
+    }
+  }
+  
+  // Sort by timestamp descending (newest first)
+  std::sort(all_results.begin(), all_results.end(),
+            [](const ruma::SearchResult& a, const ruma::SearchResult& b) {
+              return a.timestamp > b.timestamp;
+            });
+  
+  // Apply limit
+  if (static_cast<int64_t>(all_results.size()) > limit) {
+    all_results.resize(limit);
+  }
+  
+  ruma::SearchEventsResponse resp;
+  resp.count = static_cast<int64_t>(all_results.size());
+  resp.highlights = std::move(highlights);
+  resp.results = std::move(all_results);
+  resp.next_batch = ""; // TODO: pagination
+  
+  ruma::respond(res, ruma::to_json(resp));
+}
 // Public rooms federation API (Conduit 4e44fed)
 // ============================================================================
 
@@ -1193,6 +1262,20 @@ int main(int argc, char** argv) {
              search_users_route(&ctx, wrapper.value, res);
            });
 
+  // NEW in dcac136: search events across multiple rooms
+  svr.Post("/_matrix/client/r0/search",
+           [&ctx](const httplib::Request& req, httplib::Response& res) {
+             auto wrapper = ruma::Ruma<ruma::SearchEventsRequest>::from_request(req);
+             const auto token = extract_token(req);
+             if (!token || !(wrapper.user_id = ctx.data->user_from_token(*token))) {
+               ruma::respond(res, ruma::json{{"errcode", "M_UNKNOWN_TOKEN"},
+                                             {"error", "Unrecognised access token"}},
+                             401);
+               return;
+             }
+             search_events_route(&ctx, *wrapper.user_id, wrapper.value, res);
+           });
+
   // NEW in 23cb550d (+ folded leave flow).
   svr.Post(R"(/_matrix/client/r0/rooms/(.+)/leave)",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1634,7 +1717,7 @@ int main(int argc, char** argv) {
             ruma::respond(res, nlohmann::json{{"pdus", nlohmann::json::object()}});
           });
 
-  // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;
@@ -1696,7 +1779,8 @@ int main(int argc, char** argv) {
     // NEW in 6e36081: log account deactivation
     std::clog << "[info] " << *user << " deactivated their account\n";
 
-    ruma::respond(res, json{{"id_server_unbind_result", "no-support"}});
+    ruma::respond(res, nlohmann::json{{"id_server_unbind_result", "no-support"}});
+ 
   });
 
   // --- NEW in 3aa0c8ed: directory routes ---------------------------------

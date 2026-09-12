@@ -251,6 +251,44 @@ std::vector<std::string> Data::rooms_joined(const std::string& user_id) const {
   return rooms;
 }
 
+bool Data::room_user_joined(const std::string& room_id, const std::string& user_id) const {
+  for (const auto& [key, value] : db_.roomid_userids.get_iter(room_id)) {
+    if (value == user_id) return true;
+  }
+  return false;
+}
+
+std::vector<ruma::SearchResult> Data::search_pdus(const std::string& room_id,
+                                                  const std::string& search_term,
+                                                  int64_t limit) const {
+  std::vector<ruma::SearchResult> results;
+  int64_t count = 0;
+  // PDU keys in pduid_pdus are like: "d{room_id}#{index}"
+  std::string prefix = "d" + room_id + "#";
+  for (const auto& [pdu_key, pdu_json] : db_.pduid_pdus.iter_all()) {
+    if (count >= limit) break;
+    if (pdu_key.rfind(prefix, 0) != 0) continue;  // Not in this room
+    try {
+      const auto& pdu = nlohmann::json::parse(pdu_json);
+      const auto& content = pdu.value("content", nlohmann::json::object());
+      const std::string body = content.value("body", "");
+      if (body.find(search_term) != std::string::npos) {
+        ruma::SearchResult result;
+        result.room_id = room_id;
+        result.event_id = pdu.value("event_id", "");
+        result.sender = pdu.value("sender", "");
+        result.content = body;
+        result.timestamp = pdu.value("origin_server_ts", 0ULL);
+        results.push_back(std::move(result));
+        count++;
+      }
+    } catch (...) {
+      // Skip invalid JSON
+    }
+  }
+  return results;
+}
+
 bool Data::room_leave(const std::string& room_id, const std::string& user_id) {
   // Remove membership entries (inverse lookups via remove_value).
   for (const auto& [k, v] : db_.roomid_userids.get_iter(room_id))
@@ -906,6 +944,7 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   pdu_append(event_id, room_id, std::move(event));
 
   db_.userid_inviteroomids.add(user_id, room_id);
+  return true;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {
