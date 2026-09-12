@@ -24,12 +24,27 @@
 #include <cstring>
 
 namespace federation {
+
+// NEW in b2d55160: apply the configured arbitrary proxy (upstream
+// Config::proxy -> reqwest Proxy) to an httplib client when the proxy
+// rules match the destination. Upstream supports None | Global | ByDomain;
+// see proxy.hpp for the accepted --proxy / CONDUIT_PROXY shapes.
+template <typename Client>
+void apply_proxy(Data& data, Client& client, const std::string& destination) {
+  if (auto proxy = data.proxy_config().proxy_for(destination)) {
+    client.set_proxy(proxy->host, proxy->port);
+  }
+}
+
 // NEW in 4cc0a070: request_well_known — resolves a destination's
 // /.well-known/matrix/server to its actual m.server. Translated to
 // synchronous httplib (upstream used async reqwest).
-std::optional<std::string> request_well_known(const std::string& destination) {
+// NEW in b2d55160: honors the configured proxy.
+std::optional<std::string> request_well_known(const std::string& destination,
+                                              Data* data) {
   httplib::SSLClient client(destination, 443);
   client.enable_server_certificate_verification(false);  // sandbox proxy MITM
+  if (data) apply_proxy(*data, client, destination);
   auto res = client.Get("/.well-known/matrix/server");
   if (!res) return std::nullopt;
   
@@ -127,7 +142,7 @@ std::optional<nlohmann::json> send_request(
   if (destination.find(':') == std::string::npos) {
     // No port specified, check for well-known delegation and SRV records
     std::string delegated_hostname;
-    if (auto well_known = request_well_known(destination)) {
+    if (auto well_known = request_well_known(destination, &data)) {
       delegated_hostname = *well_known;
       
       // Try SRV record lookup for the delegated hostname
@@ -154,6 +169,8 @@ std::optional<nlohmann::json> send_request(
   // https://destination:8448<path> — federation port.
   httplib::SSLClient client(actual_destination, 8448);
   client.enable_server_certificate_verification(false);  // sandbox proxy MITM
+  // NEW in b2d55160: route federation sends through the configured proxy.
+  apply_proxy(data, client, destination);
   client.set_connection_timeout(5);
   client.set_read_timeout(30);  // NEW in e08dfd9: 30-second timeout for federation requests
   client.set_write_timeout(30);

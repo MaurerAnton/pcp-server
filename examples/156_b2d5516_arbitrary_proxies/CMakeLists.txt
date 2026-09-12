@@ -78,6 +78,8 @@ add_library(conduit_core STATIC
   src/data.cpp
   src/utils.cpp
   src/database.cpp
+  src/appservice_server.cpp
+  src/proxy.cpp
   src/crypto.cpp
   src/media.cpp
 )

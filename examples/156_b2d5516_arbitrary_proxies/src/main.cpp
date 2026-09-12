@@ -656,10 +656,15 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
+  std::string proxy_override;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
     if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+    // NEW in b2d55160: arbitrary proxy for federation sends (upstream
+    // Config::proxy; TOML `proxy = ...` maps to --proxy / CONDUIT_PROXY here
+    // since this port has no TOML layer). See proxy.hpp for accepted shapes.
+    if (arg == "--proxy" && i + 1 < argc) proxy_override = argv[++i];
   }
 
   std::filesystem::path data_dir;
@@ -676,6 +681,15 @@ int main(int argc, char** argv) {
 
   static Data data = Data::load_or_create(data_dir, cache_capacity);
   data.set_hostname("localhost");
+  // NEW in b2d55160: proxy defaults to None (direct); --proxy wins over
+  // CONDUIT_PROXY, mirroring upstream `proxy = "none"` default.
+  {
+    std::string proxy_spec = proxy_override;
+    if (proxy_spec.empty()) {
+      if (const char* env = std::getenv("CONDUIT_PROXY")) proxy_spec = env;
+    }
+    if (!proxy_spec.empty()) data.set_proxy_config(proxy::ProxyConfig::parse(proxy_spec));
+  }
   static Context ctx{&data};
 
   httplib::Server svr;
@@ -1635,6 +1649,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;

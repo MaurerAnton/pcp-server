@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <optional>
+#include "proxy.hpp"
 #include <string>
 #include <vector>
 
@@ -38,6 +39,11 @@ class Data {
   /// NEW in b0d9ccdb: raw Ed25519 seed, generated on first boot and persisted
   /// in the database root (utils::generate_keypair + update_and_fetch).
   const std::string& keypair() const;
+  // NEW in b2d55160: arbitrary proxy support (upstream Config::proxy).
+  // Default None (direct); set from --proxy / CONDUIT_PROXY. Held in memory
+  // only (the port has no TOML config layer to persist it to).
+  void set_proxy_config(proxy::ProxyConfig cfg) { proxy_config_ = std::move(cfg); }
+  const proxy::ProxyConfig& proxy_config() const { return proxy_config_; }
   // temporary debug access
   std::vector<std::pair<std::string, std::string>> debug_userid_roomids() const;
   std::vector<std::pair<std::string, std::string>> debug_userid_leftroomids() const;
@@ -231,4 +237,5 @@ class Data {
   std::string keypair_;  // raw 32-byte Ed25519 seed
   sled::Db db_storage_;
   database::Database db_;
+  proxy::ProxyConfig proxy_config_;  // NEW in b2d55160 (default: None)
 };
