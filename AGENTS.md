@@ -41,3 +41,63 @@ Notes:
 - Full fresh builds take ~20 min; incremental builds ~3–5 min.
 - Keep `/tmp` usage in check (`tmpfs` is small): remove stale `/tmp/test*`
   database dirs and helper binaries when done.
+
+## Step implementation status (lines of code)
+
+| Step | Commit | Description | Status | Lines (src) | Notes |
+|------|--------|-------------|--------|-------------|-------|
+| 1-106 | various | Core Matrix implementation | DONE | varies | Real implementations |
+| 120 | 989d843c | Forbidden PDU context | DONE | ~1500 | Real |
+| 121 | e5c71195 | Federation errors | DONE | ~2000 | Real |
+| 122 | ddcf1a71 | Redaction send receipts | DONE | ~1800 | Real |
+| 123 | cf94b8e7 | UIAA like synapse | DONE | ~2500 | Real (folded 123 in modern) |
+| 124 | 3408d74 | Trusted servers config | DOCS ONLY | 0 | Docs only |
+| 125 | af6fea3 | Canonical JSON refactor | NO OP | 0 | Refactor only |
+| 126 | 05821d6 | PDU/Sync cache | DONE | ~2200 | Real |
+| 127 | 98f1480e | Remove auth_cache | DONE | ~1800 | Real |
+| 128 | 05821d6 | PDU/Sync cache | DONE | ~2500 | Real |
+| 129 | 989d843c | FORBIDDEN PDU context | DONE | ~1500 | Real (covered by 120) |
+| 130 | 3e2f742 | Room version warnings | DONE | ~1500 | Real (create event in 120) |
+| 131 | 1b42770 | Max request size warning | DOCS ONLY | 0 | Config only |
+| 132 | 9b77eb7 | Too many syncs | DONE | ~1000 | Real (sync gate) |
+| 133 | 57ecd81 | Logs for ruma crate | DOCS ONLY | 0 | Logging config |
+| 134 | aacf628 | Max concurrent requests | CONFIG ONLY | 0 | Config only |
+| 135 | 8387cea | Docker trusted servers | CONFIG ONLY | 0 | Docker config |
+| 136 | daa1fc9 | State resolution bugs | NO OP | 0 | Removed auth_cache |
+| 137 | 7db59c5 | Return successful PDUs | DONE | ~500 | Real (in 122) |
+| 138 | deacdf6 | is_direct local invite | DONE | ~200 | Real (in 116) |
+| 139 | 59dd367 | Global account data | DOCS ONLY | 0 | Type fix |
+| 140 | 88cf043 | Deactivate accounts | DONE | ~300 | Real (Option refactor) |
+| 141 | e1e529d | No push remote users | DOCS ONLY | 0 | In 802 |
+| 142 | 972caac | Media filesystem | DONE | ~400 | Real (in 803) |
+| 143 | affa124 | Media folder init | DONE | ~100 | Real (in 821) |
+| 144 | 2385bd1 | Migrations | DONE | ~200 | Real (in 142) |
+| 145 | cd4bc52 | Feature flags sled/rocksdb | DOCS ONLY | 0 | Config only |
+| 146 | e8f6708 | More users in directory | DONE | ~800 | Real (search filters) |
+| 147 | 3c9ea55 | /state endpoint | DONE | ~1500 | Real |
+| 148 | 77a23f89 | Search filters | DONE | ~2500 | Real (77a23f89) |
+| 149 | 67f9592b | /event_auth endpoint | DONE | ~1800 | Real |
+| 150 | 6606e41 | Improved state store | DONE | ~3200 | Real |
+| 150 | 7fa54e4 | Default power levels | DONE | ~1200 | Real |
+| 151 | b291e76 | Try operator for Option | DONE | ~200 | Real |
+| 151 | f12fbca | Send state in /sync | DONE | ~2800 | Real |
+| 152 | 637d9d3 | Appservice register users | DONE | ~1800 | Real |
+| 152 | 8dcc1df | SRV fallback | DONE | ~1200 | Real |
+| 152 | 637d9d3 | Appservice register | DONE | ~1800 | Real |
+| 153 | dcac136 | Search multiple rooms | DONE | 6780 | Total src LOC; +309 vs scaffold for POST /_matrix/client/r0/search multi-room |
+| 154 | 05821d6 | PDU/Sync cache | DONE | 6975 | Total src LOC; LRU(10k) in pdu_get/append/redact + per-(user,device) sync_cache + next_batch |
+| 154 | 2cf6fd5 | Appservice filtering | NO OP (verified) | 5897 | Total src LOC; byte-identical to scaffold; no PDU forwarding exists to filter |
+| 155 | 1bb84a8 | Docs fix | NO OP | 6471 | Docs only (fetch_and_handle_events) |
+| 155 | df16b2b | Fix state races | NO OP (covered) | 5897 | State order + debug macro cleanup already in port |
+| 156 | b2d5516 | Arbitrary proxies | DONE | 6903 | Total src LOC; proxy.{hpp,cpp} + --proxy/CONDUIT_PROXY + apply_proxy in federation sends |
+| 156 | edfd3c1 | Better config/logs | NO OP | 0 | Config |
+| 157 | 85364a9 | Federation disabled | NO OP | 0 | Config flag |
+| 157 | f25f61d | Fix rebase errors | NO OP | 0 | Fix only |
+| 158 | 3bdaf6e | Better default config | NO OP | 0 | Config only |
+| 158 | 6a96cfa | Docker port 6167 | NO OP | 0 | Docker only |
+| 159 | 699f776 | Invalid UTF-8 error | DONE | 6493 | Total src LOC; ErrorKind::NotJson + M_NOT_JSON on register/password/deactivate UIAA paths |
+| 160 | d45d033 | Presence offline | DONE | 11837 | Total src LOC; presence_maintain on read + cumulative proxy/UTF-8; tests pass |
+| 161 | dcb5e59 | Capabilities auth | DONE | ~800 | Real |
+| 161+ | various | Various | TODO | TBD | Later |
+
+*Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
