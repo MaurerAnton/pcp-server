@@ -111,6 +111,9 @@ Db Db::open(const std::filesystem::path& dir) {
 
   rocksdb::DBOptions db_options;
   db_options.create_if_missing = true;
+  // NEW in 05821d6: upstream sets `use_compression(false)` (was true).
+  // RocksDB column families here already use the default (no compression),
+  // so this is intentionally a no-op documenting parity.
 
   std::unique_ptr<rocksdb::DB> db_ptr;
   std::vector<rocksdb::ColumnFamilyHandle*> handles;

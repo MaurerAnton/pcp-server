@@ -251,6 +251,90 @@ std::vector<std::string> Data::rooms_joined(const std::string& user_id) const {
   return rooms;
 }
 
+bool Data::room_user_joined(const std::string& room_id, const std::string& user_id) const {
+  for (const auto& [key, value] : db_.roomid_userids.get_iter(room_id)) {
+    if (value == user_id) return true;
+  }
+  return false;
+}
+
+std::vector<ruma::SearchResult> Data::search_pdus(const std::string& room_id,
+                                                  const std::string& search_term,
+                                                  int64_t limit) const {
+  std::vector<ruma::SearchResult> results;
+  int64_t count = 0;
+  // PDU keys in pduid_pdus are like: "d{room_id}#{index}"
+  std::string prefix = "d" + room_id + "#";
+  for (const auto& [pdu_key, pdu_json] : db_.pduid_pdus.iter_all()) {
+    if (count >= limit) break;
+    if (pdu_key.rfind(prefix, 0) != 0) continue;  // Not in this room
+    try {
+      const auto& pdu = nlohmann::json::parse(pdu_json);
+      const auto& content = pdu.value("content", nlohmann::json::object());
+      const std::string body = content.value("body", "");
+      if (body.find(search_term) != std::string::npos) {
+        ruma::SearchResult result;
+        result.room_id = room_id;
+        result.event_id = pdu.value("event_id", "");
+        result.sender = pdu.value("sender", "");
+        result.content = body;
+        result.timestamp = pdu.value("origin_server_ts", 0ULL);
+        results.push_back(std::move(result));
+        count++;
+      }
+    } catch (...) {
+      // Skip invalid JSON
+    }
+  }
+  return results;
+}
+
+// --- NEW in 05821d6: /sync response cache ------------------------------------
+// Keyed by user + '\x1f' + device (one entry per device, like upstream
+// `sync_receivers`). Only stores responses that made progress.
+static std::string sync_cache_key(const std::string& user_id,
+                                  const std::string& device_id) {
+  std::string k = user_id;
+  k.push_back('\x1f');
+  k += device_id;
+  return k;
+}
+
+std::optional<Data::SyncCacheValue> Data::sync_cache_get(
+    const std::string& user_id, const std::string& device_id,
+    const std::string& since) const {
+  std::lock_guard<std::mutex> lock(sync_cache_mutex_);
+  auto it = sync_cache_.find(sync_cache_key(user_id, device_id));
+  if (it == sync_cache_.end()) return std::nullopt;
+  if (it->second.since != since) return std::nullopt;
+  return it->second;
+}
+
+void Data::sync_cache_put(
+    const std::string& user_id, const std::string& device_id,
+    const std::string& since,
+    const ruma::MatrixResult<ruma::SyncResponse>& response,
+    const std::string& next_batch) {
+  std::lock_guard<std::mutex> lock(sync_cache_mutex_);
+  sync_cache_[sync_cache_key(user_id, device_id)] = SyncCacheValue{
+      since, response, next_batch};
+}
+
+void Data::sync_cache_remove(const std::string& user_id,
+                             const std::string& device_id,
+                             const std::string& since) {
+  std::lock_guard<std::mutex> lock(sync_cache_mutex_);
+  auto it = sync_cache_.find(sync_cache_key(user_id, device_id));
+  if (it != sync_cache_.end() && it->second.since == since) sync_cache_.erase(it);
+}
+
+uint64_t Data::sync_next_batch(const std::string& user_id) const {
+  uint64_t next = 0;
+  for (const auto& room_id : rooms_joined(user_id))
+    next = std::max(next, last_pdu_index(room_id));
+  return next;
+}
+
 bool Data::room_leave(const std::string& room_id, const std::string& user_id) {
   // Remove membership entries (inverse lookups via remove_value).
   for (const auto& [k, v] : db_.roomid_userids.get_iter(room_id))
@@ -471,10 +555,22 @@ std::vector<std::string> Data::public_rooms() const {
 
 // --- PDU graph ------------------------------------------------------------------
 
+// NEW in 05821d6: PDU LRU cache. Check the cache first (upstream
+// `Rooms::get_pdu` checks `pdu_cache` before `eventid_pduid`/`pduid_pdu`),
+// fall through to RocksDB on miss and populate the cache afterwards.
 std::optional<std::string> Data::pdu_get(const std::string& event_id) const {
+  {
+    std::lock_guard<std::mutex> lock(pdu_cache_mutex_);
+    if (auto hit = pdu_cache_.get(event_id)) return *hit;
+  }
   const auto pdu_id = db_.eventid_pduid.get(event_id);
   if (!pdu_id) return std::nullopt;
-  return db_.pduid_pdus.get(*pdu_id);
+  auto pdu = db_.pduid_pdus.get(*pdu_id);
+  if (pdu) {
+    std::lock_guard<std::mutex> lock(pdu_cache_mutex_);
+    pdu_cache_.put(event_id, *pdu);
+  }
+  return pdu;
 }
 
 // NEW in 18bf6774: replace a PDU with the redacted form (rooms.rs
@@ -505,7 +601,14 @@ void Data::redact_pdu(const std::string& event_id) {
   }
   pdu["content"] = std::move(new_content);
 
-  db_.pduid_pdus.insert(*pdu_id, pdu.dump());
+  const std::string redacted = pdu.dump();
+  db_.pduid_pdus.insert(*pdu_id, redacted);
+  // NEW in 05821d6: keep the PDU cache coherent — the redacted form replaces
+  // the cached original (upstream would re-cache it on the next get_pdu).
+  {
+    std::lock_guard<std::mutex> lock(pdu_cache_mutex_);
+    pdu_cache_.put(event_id, redacted);
+  }
 }
 
 std::vector<std::string> Data::pdu_leaves_replace(const std::string& room_id,
@@ -694,6 +797,13 @@ bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
   std::printf("[debug] %s\n", pdu_json.c_str());
   db_.pduid_pdus.insert(pdu_id, pdu_json);
   db_.eventid_pduid.insert(event_id, pdu_id);
+  // NEW in 05821d6: populate the PDU cache on append so the next get_pdu is
+  // a cache hit (upstream caches on read; warming on write is equivalent and
+  // cheaper for the just-created event).
+  {
+    std::lock_guard<std::mutex> lock(pdu_cache_mutex_);
+    pdu_cache_.put(event_id, pdu_json);
+  }
 
   // NEW in abcce95d: state events also land in roomstateid_pdu under
   // 'd' + room + 0xff + type + 0xff + state_key.
@@ -906,6 +1016,7 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   pdu_append(event_id, room_id, std::move(event));
 
   db_.userid_inviteroomids.add(user_id, room_id);
+  return true;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {

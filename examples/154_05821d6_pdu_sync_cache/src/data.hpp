@@ -17,9 +17,58 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <list>
+#include <mutex>
 #include <optional>
+#include <unordered_map>
+#include "ruma_wrapper.hpp"
 #include <string>
 #include <vector>
+
+// NEW in 05821d6: PDU LRU cache (upstream `lru-cache` crate, cap 1M).
+// We use a smaller default (10k entries) to stay within the RAM budget of
+// this port; the semantics (check-first, insert-after-DB-load, invalidate on
+// redact) match upstream `Rooms::get_pdu`.
+template <typename K, typename V>
+class LruCache {
+ public:
+  explicit LruCache(size_t capacity = 10000) : capacity_(capacity) {}
+
+  std::optional<V> get(const K& key) {
+    auto it = map_.find(key);
+    if (it == map_.end()) return std::nullopt;
+    order_.splice(order_.begin(), order_, it->second.second);
+    return it->second.first;
+  }
+
+  void put(const K& key, V value) {
+    auto it = map_.find(key);
+    if (it != map_.end()) {
+      it->second.first = std::move(value);
+      order_.splice(order_.begin(), order_, it->second.second);
+      return;
+    }
+    if (map_.size() >= capacity_ && !order_.empty()) {
+      const K& old = order_.back();
+      map_.erase(old);
+      order_.pop_back();
+    }
+    order_.push_front(key);
+    map_.emplace(key, std::make_pair(std::move(value), order_.begin()));
+  }
+
+  void erase(const K& key) {
+    auto it = map_.find(key);
+    if (it == map_.end()) return;
+    order_.erase(it->second.second);
+    map_.erase(it);
+  }
+
+ private:
+  size_t capacity_;
+  std::list<K> order_;
+  std::unordered_map<K, std::pair<V, typename std::list<K>::iterator>> map_;
+};
 
 // NEW in db8a0c5: ClosestParent types for PDU insertion ordering
 struct ClosestParentAppend {};
@@ -75,6 +124,7 @@ class Data {
   void room_forget(const std::string& room_id, const std::string& user_id);
   size_t room_users(const std::string& room_id) const;
   std::vector<std::string> rooms_joined(const std::string& user_id) const;
+  bool room_user_joined(const std::string& room_id, const std::string& user_id) const;
 
   // --- PDU graph --------------------------------------------------------------
   std::optional<std::string> pdu_get(const std::string& event_id) const;
@@ -98,6 +148,10 @@ class Data {
   uint64_t last_pdu_index(const std::string& room_id) const;
   /// NEW in 1f292c09: is this room known to us (has any PDU been stored)?
   bool room_exists(const std::string& room_id) const;
+  /// NEW in dcac136: search PDUs in a room by search term
+  std::vector<ruma::SearchResult> search_pdus(const std::string& room_id,
+                                              const std::string& search_term,
+                                              int64_t limit) const;
 
   // --- NEW in 12a8c9ba: federation (server-side PDU serving) -----------------
   /// Current full state of a room as a list of PDU JSON objects.
@@ -224,6 +278,29 @@ class Data {
                    const std::string& user_id);
   std::vector<std::string> rooms_invited(const std::string& user_id) const;
 
+  // --- NEW in 05821d6: /sync response cache ----------------------------------
+  // Upstream `Globals::sync_receivers`: one entry per (user, device) holding
+  // the `since` the cached response was computed for. A repeated /sync with
+  // the same `since` returns the cached response instead of recomputing.
+  // Only responses that made progress (since != next_batch) are cached.
+  struct SyncCacheValue {
+    std::string since;
+    ruma::MatrixResult<ruma::SyncResponse> response;
+    std::string next_batch;
+  };
+  std::optional<SyncCacheValue> sync_cache_get(const std::string& user_id,
+                                              const std::string& device_id,
+                                              const std::string& since) const;
+  void sync_cache_put(const std::string& user_id, const std::string& device_id,
+                      const std::string& since,
+                      const ruma::MatrixResult<ruma::SyncResponse>& response,
+                      const std::string& next_batch);
+  void sync_cache_remove(const std::string& user_id, const std::string& device_id,
+                         const std::string& since);
+  // Global stream position: max last_pdu_index over all rooms the user joined.
+  // Used as the top-level `next_batch` so `since != next_batch` means progress.
+  uint64_t sync_next_batch(const std::string& user_id) const;
+
  private:
   explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity);
 
@@ -231,4 +308,11 @@ class Data {
   std::string keypair_;  // raw 32-byte Ed25519 seed
   sled::Db db_storage_;
   database::Database db_;
+  // NEW in 05821d6: PDU LRU cache (event_id -> PDU JSON). Mutable because
+  // `pdu_get` is const; guarded by `pdu_cache_mutex_`.
+  mutable LruCache<std::string, std::string> pdu_cache_{10000};
+  mutable std::mutex pdu_cache_mutex_;
+  // NEW in 05821d6: /sync response cache, key = user + '\x1f' + device.
+  mutable std::unordered_map<std::string, SyncCacheValue> sync_cache_;
+  mutable std::mutex sync_cache_mutex_;
 };
