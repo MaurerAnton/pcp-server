@@ -97,7 +97,11 @@ Notes:
 | 158 | 6a96cfa | Docker port 6167 | NO OP | 0 | Docker only |
 | 159 | 699f776 | Invalid UTF-8 error | DONE | 6493 | Total src LOC; ErrorKind::NotJson + M_NOT_JSON on register/password/deactivate UIAA paths |
 | 160 | d45d033 | Presence offline | DONE | 11837 | Total src LOC; presence_maintain on read + cumulative proxy/UTF-8; tests pass |
-| 161 | dcb5e59 | Capabilities auth | DONE | ~800 | Real |
-| 161+ | various | Various | TODO | TBD | Later |
+| 161 | dcb5e59 | Capabilities auth | DONE | 11837 | Cumulative 160 dir; capabilities requires auth |
+| 161 | 0080932 | Speed release builds | NO OP | 6471 | Cargo/CI config only; CMake already incremental |
+| 161 | ad7b3f1 | Turn server 200 | DONE | 11853 | GET /voip/turnServer returns empty TURN config (200) |
+| 162 | ac00277 | Efficient state res | NO OP (covered) | 6471 | PDU cache already 10k (step 154); no remote auth fetch in port |
+| 162 | c263e13 | Fix binary name docs | NO OP | 5897 | Docs only |
+| 163+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
