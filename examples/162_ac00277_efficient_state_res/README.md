@@ -12,17 +12,20 @@ Upstream makes two changes:
    cached), the auth event IDs are now taken directly from the already-loaded
    PDUs.
 
+This directory is the cumulative snapshot of the step-161 implementation plus
+the applicable half of this commit.
+
 ## What changed vs step 161
 
-**Nothing in `src/` — both halves are already covered by the port.**
+| Rust change | C++ translation |
+|---|---|
+| **`LruCache::new(1_000_000)` → `LruCache::new(10_000)`** | **Implemented** — the port's database-layer `pdu_cache` was 1000; it is now 10000, matching upstream's final size |
+| **Collect auth event IDs instead of `fetch_and_handle_events` per fork state** | **Covered** — the port's `/_matrix/federation/v1/send/` path appends PDUs without any per-auth-event remote fetch, and `state_res::resolve` receives its `EventMap`/auth chain as parameters (`src/state_res.cpp`), so there is no fetch loop to remove |
 
-- The port's step-154 PDU cache (`examples/154_05821d6_pdu_sync_cache`) was
-  implemented with a **10k** entry `LruCache` from the start, matching this
-  commit's final size.
-- The port's incoming-PDU path (`/_matrix/federation/v1/send/` in
-  `src/main.cpp`) appends PDUs without any per-auth-event remote fetch, and
-  `state_res::resolve` receives its `EventMap`/auth chain as parameters
-  (`src/state_res.cpp`), so there is no fetch loop to remove.
+## Implementation details
+
+1. `src/database.cpp` — `pdu_cache(1000)` became `pdu_cache(10000)` with a
+   comment tying it to this commit.
 
 ## Smoke test
 

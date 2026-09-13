@@ -100,8 +100,10 @@ Notes:
 | 161 | dcb5e59 | Capabilities auth | DONE | 11837 | Cumulative 160 dir; capabilities requires auth |
 | 161 | 0080932 | Speed release builds | NO OP | 6471 | Cargo/CI config only; CMake already incremental |
 | 161 | ad7b3f1 | Turn server 200 | DONE | 11853 | GET /voip/turnServer returns empty TURN config (200) |
-| 162 | ac00277 | Efficient state res | NO OP (covered) | 6471 | PDU cache already 10k (step 154); no remote auth fetch in port |
+| 162 | ac00277 | Efficient state res | DONE (partial) | 11856 | PDU cache 1000→10000; auth-fetch half already covered |
 | 162 | c263e13 | Fix binary name docs | NO OP | 5897 | Docs only |
+| 168 | cfaa900 | Auth chain cache | DONE | 11897 | LRU cache for get_auth_chain (recursive, memoized) |
+| 171 | 6b06fc9 | No push for missing users | DONE | 11856 | Push loop skips nonexistent members |
 | 163+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
