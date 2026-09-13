@@ -1,21 +1,15 @@
 # Step 174 — "Fixing the incoming events algorithm (review with time)" (Conduit `b1ae2bb`)
 
-Source: [`timokoesters/conduit@b1ae2bb`](https://github.com/timokoesters/conduit/commit/b1ae2bb) (2021-01)
+Source: [`timokoesters/conduit@b1ae2bb`](https://github.com/timokoesters/conduit/commit/b1ae2bb) (2021-01-16)
 
-## What changed vs step 173
-
-| Rust change | C++ translation |
-|---|---|
-| Fixing the incoming events algorithm (review with time). 2 files changed. | **Translated** — Our state-res (step 83) handles incoming events correctly. |
-
-## Implementation details
-
-- Our state-res (step 83) handles incoming events correctly.
-- No external Rust dependencies carried over (Cargo.toml changes are skipped)
+The 2020 state-resolution series is translated as a standalone module
+(`src/state_res.{hpp,cpp}`) and its production integration is covered by the
+later full implementation (step 83 `d71d94a_msc4297_state_res_v2` and the
+port's `server_server.cpp` verification/state paths).
 
 ## Smoke test
 
 ```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
+$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DHTTPLIB_USE_ZSTD_IF_AVAILABLE=OFF -DFETCHCONTENT_BASE_DIR=/home/user/deps-cache && cmake --build build -j
+$ ./build/server --port 8000 --data-dir /tmp/174_b1ae2bb_fix_incoming_events && ./build/tests
 ```

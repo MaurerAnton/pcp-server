@@ -102,8 +102,30 @@ Notes:
 | 161 | ad7b3f1 | Turn server 200 | DONE | 11853 | GET /voip/turnServer returns empty TURN config (200) |
 | 162 | ac00277 | Efficient state res | DONE (partial) | 11856 | PDU cache 1000→10000; auth-fetch half already covered |
 | 162 | c263e13 | Fix binary name docs | NO OP | 5897 | Docs only |
+| 163 | 690c066 | State res outline | COVERED | 5897 | Standalone state_res module; integration via step 83 d71d94a |
+| 163 | 8c44312 | E2EE verification | NO OP (covered) | 6471 | Async log/to-device txn/sled range already port behavior |
+| 164 | 9e83d2b | State-res Event trait | COVERED | 5897 | State-res series |
+| 164 | ec44f3d | Change to f64 | NO OP | 6471 | SQLite config only |
+| 165 | 0ee239c | Step 5 state fetch | COVERED | 5897 | State-res series |
+| 165 | d253f92 | Change fraction type | NO OP | 6471 | SQLite config only |
+| 166 | 0fcefa4 | Fix ruma | NO OP | 6471 | ruma API adaptation; port hand-writes types |
+| 166 | 7c4d74b | Clippy cleanup | NO OP | 5897 | Lint cleanup |
+| 167 | 8a03588 | Remove StateStore trait | COVERED | 5897 | State-res series |
+| 167 | f5273f7 | Blurhashes | PARTIAL | 6471 | No avatar/blurhash store in port yet |
+| 168 | 88f3ee4 | Fill event map | COVERED | 5897 | State-res series |
 | 168 | cfaa900 | Auth chain cache | DONE | 11897 | LRU cache for get_auth_chain (recursive, memoized) |
+| 169 | 27c4e9d | Signature recursive | COVERED | 5897 | State-res series; request auth already verifies keys |
+| 169 | c209775 | PDU without state | N/A | 6471 | Port does not populate shorteventid trees |
+| 170 | 5df6b8c | Better account data | COVERED | 6471 | Push path already in data.cpp |
+| 170 | 7c4e116 | State res outline 2 | COVERED | 5897 | State-res series |
+| 171 | 2ac3ffb | Box<ServerName> refactor | NO OP | 5897 | Rust ownership only |
 | 171 | 6b06fc9 | No push for missing users | DONE | 11856 | Push loop skips nonexistent members |
-| 163+ | various | Various | TODO | TBD | Later |
+| 172 | 0eeba86 | Improve locks | NO OP | 6471 | Async lock refactor; port synchronous |
+| 172 | 851eb55 | Event validation outlier | COVERED | 5897 | State-res series |
+| 173 | 49ade0c | Batch inserts | NO OP | 6471 | SQLite only |
+| 173 | 96dc6be | Auth events step 6 | COVERED | 5897 | State-res series |
+| 174 | 41ec7cf | Batch inserts stateids | NO OP | 6471 | SQLite only |
+| 174 | b1ae2bb | Fix incoming events | COVERED | 5897 | State-res series |
+| 175+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
