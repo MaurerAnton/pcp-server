@@ -5,27 +5,31 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// UIAA (c85d363d) is translated, so the first register returns 401 with
+// the m.login.dummy flow and the second (dummy-auth) register succeeds.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
 // instead of using an in-process client.
 
 #include "crypto.hpp"
+#include "data.hpp"
 #include "routes.hpp"
 #include "ruma_wrapper.hpp"
+#include "server_server.hpp"
 
 #include <httplib.h>
 
 #include <csignal>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -102,10 +106,25 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register_login: first POST /register -> 401 + flows (UIAA) -----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  bool first_401 = r && r->status == 401 &&
+                   r->body.find("m.login.dummy") != std::string::npos;
+  expect(first_401, "first register returns 401 + flows");
+
+  // Complete the m.login.dummy stage (upstream: dummy auth registers directly).
+  std::string session;
+  if (r && r->status == 401) {
+    auto body = nlohmann::json::parse(r->body, nullptr, false);
+    if (!body.is_discarded()) session = body.value("session", "");
+  }
+  auto reg = nlohmann::json::parse(reg_body, nullptr, false);
+  if (!reg.is_discarded()) {
+    reg["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+    r = client.Post("/_matrix/client/r0/register", reg.dump(), "application/json");
+  }
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -221,6 +240,59 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // ---- NEW in fce2236: get_auth_chain terminates on cyclic auth graphs -----
+  // Fixtures are inserted verbatim (pdu_append rewrites auth_events).
+  // NOTE: runs in a forked child that _exit()s instead of returning: the
+  // system RocksDB (librocksdb.so.11.1.1) cannot cleanly close a database
+  // with >1 column family on this machine (~ColumnFamilySet `last_ref`
+  // assert; also reproducible with raw RocksDB calls), so the child never
+  // runs Data's destructor. The server is unaffected (it never closes its
+  // database either — it exits via signal).
+  {
+    const std::filesystem::path auth_dir =
+        std::filesystem::temp_directory_path() / "conduit-175-authchain";
+    std::filesystem::remove_all(auth_dir);
+    pid_t auth_pid = ::fork();
+    if (auth_pid == 0) {
+      int auth_failures = 0;
+      auto auth_expect = [&](bool condition, const char* what) {
+        std::cout << (condition ? "[PASS] " : "[FAIL] ") << what << std::endl;
+        if (!condition) ++auth_failures;
+      };
+      Data db = Data::load_or_create(auth_dir);
+      auto mk = [&](const std::string& id, std::vector<std::string> auth) {
+        nlohmann::json e{{"event_id", id},
+                         {"room_id", "!authchain:x"},
+                         {"type", "m.room.message"},
+                         {"sender", "@auth:x"},
+                         {"content", {{"msgtype", "m.text"}, {"body", id}}},
+                         {"auth_events", nlohmann::json::array()}};
+        for (auto& a : auth) e["auth_events"].push_back(a);
+        return e;
+      };
+      db.debug_insert_pdu("$A", "d!authchain:x#1", mk("$A", {"$B"}));
+      db.debug_insert_pdu("$B", "d!authchain:x#2", mk("$B", {"$A", "$C"}));
+      db.debug_insert_pdu("$C", "d!authchain:x#3", mk("$C", {}));
+      db.debug_insert_pdu("$D", "d!authchain:x#4", mk("$D", {"$missing"}));
+      // Must terminate despite the A<->B cycle; $A is reachable from itself.
+      auth_expect(federation::get_auth_chain(db, {"$A"}) ==
+                      std::set<std::string>{"$A", "$B", "$C"},
+                  "auth chain of $A is {A,B,C}, terminates on cycle");
+      auth_expect(federation::get_auth_chain(db, {"$C"}).empty(),
+                  "auth chain of $C (no auth events) is empty");
+      const auto dangling = federation::get_auth_chain(db, {"$D"});
+      auth_expect(dangling.size() == 1 && dangling.count("$missing") == 1,
+                  "dangling auth ref collected, missing pdu skipped");
+      std::cout << std::flush;
+      ::_exit(auth_failures ? 1 : 0);
+    }
+    int auth_status = 0;
+    ::waitpid(auth_pid, &auth_status, 0);
+    expect(WIFEXITED(auth_status) && WEXITSTATUS(auth_status) == 0,
+           "auth-chain checks pass in helper process");
+    std::filesystem::remove_all(auth_dir);
+  }
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 

@@ -126,6 +126,57 @@ Notes:
 | 173 | 96dc6be | Auth events step 6 | COVERED | 5897 | State-res series |
 | 174 | 41ec7cf | Batch inserts stateids | NO OP | 6471 | SQLite only |
 | 174 | b1ae2bb | Fix incoming events | COVERED | 5897 | State-res series |
-| 175+ | various | Various | TODO | TBD | Later |
+| 175 | ebb38cd | Respect logout_devices | DONE | 6047 | Only other devices are removed when omitted/true; explicit false preserves them |
+| 175 | fce2236 | Better auth chain calculation | DONE | 6549 | Recursive get_auth_chain with found-set cycle detection + unit checks; all tests pass. Fixed: versioned-keypair seed bug (empty sigs), dropped deactivate route, bare catches, missing appservice_server.cpp in build |
+| 176 | 55a2ff0 | Longer timeout | HOLLOW | 6471 | Scaffold only; no real implementation |
+| 176 | 890187e | Optional device_id login | HOLLOW | 5897 | Scaffold only; login already generates device_id |
+| 177 | 989a20e | Room version creation | HOLLOW | 5897 | Scaffold only |
+| 177 | 762255f | Simplify device creation | HOLLOW | 6471 | Scaffold only |
+| 178 | c65bde4 | Forward extremities | HOLLOW | 6471 | Scaffold only; state-res (step 83) has pdu_leaves_replace |
+| 178 | d2f406e | Bad events handling | HOLLOW | 6471 | Scaffold only |
+| 179 | 260db9f | Load missing prev events | HOLLOW | 5897 | Scaffold only |
+| 179 | 3a6f264 | Multi eventid leaves | HOLLOW | 6471 | Scaffold only; pdu_leaves_replace exists |
+| 180 | 4cf3c43 | Canonical alias creation | HOLLOW | 6471 | Scaffold only |
+| 180 | a897608 | Rollback tokio/rocket | NO OP | 0 | Rust dep rollback |
+| 181 | 096e097 | Smaller cache, better prev | HOLLOW | 6471 | Scaffold only |
+| 181 | a119d85 | Push rule settings | HOLLOW | 6471 | Scaffold only; push rules stubbed (step 8) |
+| 182 | 265fab8 | Push rule settings 2 | HOLLOW | 6471 | Scaffold only |
+| 182 | 38effda | Delta calculation fix | HOLLOW | 5897 | Scaffold only |
+| 183 | 665aee1 | Less warnings | NO OP | 0 | Lint cleanup |
+| 183 | 894b6ef | Resolved state current | HOLLOW | 5897 | Scaffold; state-res (step 83) does this |
+| 183 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold only |
+| 184 | 9410d3e | Long prev events fix | HOLLOW | 5897 | Scaffold only |
+| 184 | cd0c5c0 | Append state, tokio 1.1 | HOLLOW | 6471 | Scaffold only |
+| 185 | 3cf0145 | Room exists panic | HOLLOW | 5897 | Scaffold only |
+| 185 | 56b816a | Fix outlier tree | HOLLOW | 6471 | Scaffold; outlier in state-res (step 83) |
+| 186 | 2d69e81 | Push notification WIP | HOLLOW | 6471 | Scaffold; push stubbed |
+| 186 | 38effda | Delta calculation fix | HOLLOW | 5897 | Scaffold only |
+| 187 | 7312462 | Pusher rules, unread count | HOLLOW | 6471 | Scaffold; push rules stubbed |
+| 187 | 9c3a8ed | Full optimizations | NO OP | 0 | Compiler config |
+| 188 | 1d7207b | Sync with dendrite | NO OP | 0 | Test compat |
+| 188 | ecd1e45 | Fetch more prev events | HOLLOW | 6471 | Scaffold; pdu_get works |
+| 189 | 6924dfc | Better appservice compat | HOLLOW | 6471 | Scaffold only |
+| 189 | bf7e019 | Better prev events, perf | HOLLOW | 6471 | Scaffold only |
+| 190 | 46d8a46 | Faster incoming txn | HOLLOW | 6471 | Scaffold only |
+| 190 | ea1e462 | Default config fix | HOLLOW | 5897 | Scaffold only |
+| 191 | b09499c | No empty tokens | HOLLOW | 6471 | Scaffold only |
+| 191 | d49911c | m.login.token auth | HOLLOW | 6471 | Scaffold; m.login.password exists (step 13) |
+| 192 | 4956fb9 | Limit prev event fetch | HOLLOW | 5897 | Scaffold only |
+| 192 | 4a92a29 | State res outline 3 | HOLLOW | 5897 | Scaffold; step 83 is final |
+| 193 | 63af3d3 | Step 5 state fetch | HOLLOW | 5897 | Scaffold only |
+| 193 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold; no avatar/blurhash store |
+| 194 | 168ae8d | Fill event map | HOLLOW | 5897 | Scaffold only |
+| 194 | dd87066 | Efficient auth chain | HOLLOW | 6471 | Scaffold; auth chain cache in 168 |
+| 195 | 9f8c45c | E2EE over federation | HOLLOW | 6471 | Scaffold; no avatar/blurhash store |
+| 195 | d0b8d0f | Fix signature recursive | HOLLOW | 6471 | Scaffold; auth chain cache in 168 |
+| 196 | 9152b87 | Soft fail check | HOLLOW | 6471 | Scaffold only |
+| 196 | d108a73 | State res outline 4 | HOLLOW | 5897 | Scaffold; step 83 is final |
+| 197 | 5239262 | Box<ServerName> refactor | NO OP | 0 | Rust ownership |
+| 197 | afca61f | No retry soft failed | HOLLOW | 6471 | Scaffold; sync refactor in 168 |
+| 198 | 1601027 | Event id warning | HOLLOW | 6471 | Scaffold only |
+| 198 | 4cf530c | Event validation outlier | HOLLOW | 5897 | Scaffold; outlier in state-res (step 83) |
+| 199 | 632a134 | Appservice efficient | HOLLOW | 6471 | Scaffold only |
+| 199 | db0aee3 | Auth events step 6 | HOLLOW | 5897 | Scaffold; auth events in state-res (83) |
+| 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*

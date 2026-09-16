@@ -102,23 +102,11 @@ std::optional<std::string> calculate_hash(const std::string& password) {
 
 }  // namespace utils
 
-// NEW in dd749b8: generate versioned keypair
-/// Returns a versioned keypair: 1 byte version (1) + 0xff + 32-byte Ed25519 key
-/// Version 1: 1 byte version (1) + 0xff + 32-byte Ed25519 key
+// Returns a fresh 32-byte Ed25519 seed from a CSPRNG.
 std::string utils::generate_keypair() {
-  std::string value = random_string(8);  // 8 bytes random prefix
-  value.push_back(static_cast<char>(0xff));
-  
-  // Version 1: 1 byte version (1) + 0xff + 32-byte Ed25519 key
-  value.push_back(static_cast<char>(1));  // version 1
-  value.push_back(static_cast<char>(0xff));
-  
-  // Generate Ed25519 keypair using our crypto library
-  // For now, generate random 32 bytes as placeholder
-  // In a full implementation, this would use crypto::generate_keypair()
-  std::string key = random_string(32);  // 32 bytes for Ed25519 key
-  value += key;
-  
-  return value;
+  std::string key(32, '\0');
+  std::random_device rd;
+  for (auto& byte : key) byte = static_cast<char>(rd());
+  return key;
 }
 

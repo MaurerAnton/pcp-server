@@ -23,31 +23,19 @@
 #include <cstdio>
 
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
-// NEW in dd749b8: versioned keypair format (1 byte version + 0xff + key)
+// The stored value is the raw 32-byte Ed25519 seed (upstream conduit stores
+// the seed directly; every keypair() consumer passes it to the crypto
+// functions, which require exactly 32 bytes).
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
+    // Tolerate a version-prefixed blob (1-byte version + 0xff + seed) left
+    // by earlier snapshots: strip the prefix to recover the raw seed.
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff)
+      keypair.erase(0, 2);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
@@ -94,6 +82,12 @@ std::vector<std::pair<std::string, std::string>> Data::debug_userid_roomids() co
 
 std::vector<std::pair<std::string, std::string>> Data::debug_userid_leftroomids() const {
   return db_.userid_leftroomids.iter_all();
+}
+
+void Data::debug_insert_pdu(const std::string& event_id, const std::string& pdu_id,
+                            const nlohmann::json& event) {
+  db_.pduid_pdus.insert(pdu_id, event.dump());
+  db_.eventid_pduid.insert(event_id, pdu_id);
 }
 
 bool Data::is_deactivated(const std::string& user_id) const {
@@ -824,7 +818,7 @@ std::vector<nlohmann::json> Data::federation_full_state(const std::string& room_
   std::map<std::string, nlohmann::json> latest;
   for (const auto& text : pdus_since(room_id, 0)) {
     nlohmann::json p;
-    try { p = nlohmann::json::parse(text); } catch (...) { continue; }
+    try { p = nlohmann::json::parse(text); } catch (const std::exception&) { continue; }
     if (!p.contains("type") || !p.contains("state_key")) continue;
     std::string k = p["type"].get<std::string>() + std::string(1, '\xff') +
                     p["state_key"].get<std::string>();
@@ -848,7 +842,7 @@ std::vector<nlohmann::json> Data::federation_auth_chain(
     auto t = pdu_get(id);
     if (!t) continue;
     nlohmann::json p;
-    try { p = nlohmann::json::parse(*t); } catch (...) { continue; }
+    try { p = nlohmann::json::parse(*t); } catch (const std::exception&) { continue; }
     out.push_back(p);
     if (p.contains("auth_events") && p["auth_events"].is_array()) {
       for (auto& a : p["auth_events"]) {
@@ -866,7 +860,7 @@ std::vector<nlohmann::json> Data::federation_auth_chain(
 std::vector<nlohmann::json> Data::federation_pdus_of_room(const std::string& room_id) const {
   std::vector<nlohmann::json> out;
   for (const auto& text : pdus_since(room_id, 0)) {
-    try { out.push_back(nlohmann::json::parse(text)); } catch (...) {}
+    try { out.push_back(nlohmann::json::parse(text)); } catch (const std::exception&) {}
   }
   return out;
 }
@@ -964,7 +958,7 @@ std::string Data::backup_add_key(const std::string& user_id, const std::string& 
   long cur = 0;
   try {
     cur = std::stol(etag);
-  } catch (...) {
+  } catch (const std::exception&) {
   }
   std::string next = std::to_string(cur + 1);
   db_.backupid_etag.insert(ek, next);
@@ -1074,7 +1068,7 @@ std::optional<std::variant<ClosestParentAppend, ClosestParentInsert>> Data::get_
       if (std::find(incoming_prev_ids.begin(), incoming_prev_ids.end(), last_event_id) != incoming_prev_ids.end()) {
         return ClosestParentAppend{};
       }
-    } catch (...) {
+    } catch (const std::exception&) {
       // Ignore parse errors
     }
   }

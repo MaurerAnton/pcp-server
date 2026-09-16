@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
-project(conduit_30_1f292c09_federation_send LANGUAGES C CXX)
+project(conduit_175_fce2236_better_auth_chain_calc LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON)
 
 include(FetchContent)
 
@@ -64,6 +65,7 @@ FetchContent_MakeAvailable(nlohmann_json httplib)
 find_package(Threads REQUIRED)
 
 add_library(conduit_core STATIC
+  src/appservice_server.cpp
   src/handlers.cpp
   src/uiaa.cpp
   src/server_server.cpp
@@ -92,8 +94,24 @@ target_link_libraries(conduit_core PUBLIC
 target_include_directories(conduit_core PUBLIC ${ARGON2_SRC_DIR}/include)
 target_compile_options(conduit_core PRIVATE -Wno-unused-parameter)
 
+# Precompiled header for C++ sources only
+target_precompile_headers(conduit_core PRIVATE src/pch.h)
+
+# Exclude C sources from PCH
+set_source_files_properties(
+  ${ARGON2_SRC_DIR}/src/argon2.c
+  ${ARGON2_SRC_DIR}/src/core.c
+  ${ARGON2_SRC_DIR}/src/encoding.c
+  ${ARGON2_SRC_DIR}/src/ref.c
+  ${ARGON2_SRC_DIR}/src/thread.c
+  ${ARGON2_SRC_DIR}/src/blake2/blake2b.c
+  PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+)
+
 add_executable(server src/main.cpp)
+target_compile_options(server PRIVATE -O0)
 target_link_libraries(server PRIVATE conduit_core)
+target_compile_definitions(server PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 
 add_executable(tests src/test.cpp)
 target_link_libraries(tests PRIVATE conduit_core)
