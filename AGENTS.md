@@ -130,7 +130,7 @@ Notes:
 | 175 | fce2236 | Better auth chain calculation | DONE | 6549 | Recursive get_auth_chain with found-set cycle detection + unit checks; all tests pass. Fixed: versioned-keypair seed bug (empty sigs), dropped deactivate route, bare catches, missing appservice_server.cpp in build |
 | 176 | 55a2ff0 | Longer timeout | HOLLOW | 6471 | Scaffold only; no real implementation |
 | 176 | 890187e | Optional device_id login | HOLLOW | 5897 | Scaffold only; login already generates device_id |
-| 177 | 989a20e | Room version creation | HOLLOW | 5897 | Scaffold only |
+| 177 | 989a20e | Room version creation | DONE | 6625 | room_version 5/6 honored in m.room.create, else 400 M_UNSUPPORTED_ROOM_VERSION, default 6; CSPRNG random_string; room_invite returns append status; all tests pass |
 | 177 | 762255f | Simplify device creation | HOLLOW | 6471 | Scaffold only |
 | 178 | c65bde4 | Forward extremities | HOLLOW | 6471 | Scaffold only; state-res (step 83) has pdu_leaves_replace |
 | 178 | d2f406e | Bad events handling | HOLLOW | 6471 | Scaffold only |

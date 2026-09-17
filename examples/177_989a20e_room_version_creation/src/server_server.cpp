@@ -21,7 +21,11 @@
 // NEW in e08dfd9: SRV record lookup support
 #include <netdb.h>
 #include <arpa/inet.h>
+
 #include <cstring>
+#include <set>
+#include <string>
+#include <vector>
 
 namespace federation {
 // NEW in 4cc0a070: request_well_known — resolves a destination's
@@ -36,9 +40,9 @@ std::optional<std::string> request_well_known(const std::string& destination) {
   nlohmann::json body;
   try {
     body = nlohmann::json::parse(res->body, nullptr, false);
-  } catch (const std::exception& e) {
+  } catch (const std::exception& ex_var) {
     std::cerr << "[error] Failed to parse .well-known response from " << destination
-              << ": " << e.what() << "\n";
+              << ": " << ex_var.what() << "\n";
     return std::nullopt;
   }
   
@@ -180,9 +184,9 @@ std::optional<nlohmann::json> send_request(
   json response_json;
   try {
     response_json = json::parse(res->body, nullptr, false);
-  } catch (const std::exception& e) {
+  } catch (const std::exception& ex_var) {
     std::cerr << "[error] Failed to parse JSON response from " << destination
-              << ": " << e.what() << "\n";
+              << ": " << ex_var.what() << "\n";
     return std::nullopt;
   }
   
@@ -190,8 +194,51 @@ std::optional<nlohmann::json> send_request(
     std::cerr << "[error] Invalid JSON response from " << destination << "\n";
     return std::nullopt;
   }
-  
+
   return response_json;
+}
+
+// NEW in fce2236: better auth chain calculation. The `found` set is threaded
+// through the recursion so cyclic auth graphs terminate and shared sub-chains
+// are not re-walked (upstream: get_auth_chain_recursive(event_id, found, db)).
+std::set<std::string> get_auth_chain_recursive(
+    const std::string& event_id, std::set<std::string> found, Data& db) {
+  auto pdu_json = db.pdu_get(event_id);
+  if (pdu_json.has_value()) {
+    try {
+      nlohmann::json pdu = nlohmann::json::parse(*pdu_json);
+      if (pdu.contains("auth_events") && pdu["auth_events"].is_array()) {
+        for (const auto& auth_event : pdu["auth_events"]) {
+          std::string aid;
+          if (auth_event.is_string()) {
+            aid = auth_event.get<std::string>();
+          } else if (auth_event.is_array() && !auth_event.empty() &&
+                     auth_event[0].is_string()) {
+            aid = auth_event[0].get<std::string>();
+          }
+          if (!aid.empty() && !found.count(aid)) {
+            found.insert(aid);
+            found = get_auth_chain_recursive(aid, std::move(found), db);
+          }
+        }
+      }
+    } catch (const std::exception&) {
+      // Ignore malformed PDUs (upstream only warns on missing PDUs).
+    }
+  } else {
+    std::cerr << "[warn] Could not find pdu mentioned in auth events.\n";
+  }
+  return found;
+}
+
+std::set<std::string> get_auth_chain(
+    Data& db, const std::vector<std::string>& starting_events) {
+  std::set<std::string> full_auth_chain;
+  for (const auto& event_id : starting_events) {
+    auto chain = get_auth_chain_recursive(event_id, std::set<std::string>{}, db);
+    full_auth_chain.insert(chain.begin(), chain.end());
+  }
+  return full_auth_chain;
 }
 
 }  // namespace federation
