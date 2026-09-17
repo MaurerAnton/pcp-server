@@ -151,7 +151,7 @@ Notes:
 | 185 | 56b816a | Fix outlier tree | HOLLOW | 6471 | Scaffold; outlier in state-res (step 83) |
 | 186 | 2d69e81 | Push notification WIP | DONE | 7496 | Pusher storage (sender+pushkey) + GET /pushers + POST /pushers/set with update-in-place; notification-sending half is upstream todo!() and out of scope; all tests pass |
 | 186 | 38effda | Delta calculation fix | COVERED | 0 | Same commit as 182 row; state-diff machinery absent from this base |
-| 187 | 7312462 | Pusher rules, unread count | HOLLOW | 6471 | Scaffold; push rules stubbed |
+| 187 | 7312462 | Pusher rules, unread count | DONE | 7527 | Null-kind pusher delete; rule matching/delivery + unread counts need absent sending/receipt machinery (out of scope); all tests pass |
 | 187 | 9c3a8ed | Full optimizations | NO OP | 0 | Compiler config |
 | 188 | 1d7207b | Sync with dendrite | NO OP | 0 | Test compat |
 | 188 | ecd1e45 | Fetch more prev events | HOLLOW | 6471 | Scaffold; pdu_get works |
