@@ -210,6 +210,7 @@ both citations are treated as unverified. Static `git status` + full
 | 198 | 4cf530c | Event validation outlier | COVERED | 0 | Outlier/state-res machinery; step 83 is final in this lineage |
 | 199 | 632a134 | Appservice efficient | COVERED | 0 | Shortstatehash batching + sqlite changes; neither subsystem exists in this base |
 | 199 | db0aee3 | Auth events step 6 | COVERED | 0 | State-res series; auth events covered by step 83 |
+| 204 | 51245d3 | Handle config/db startup errors | DONE | 6485 | main.cpp:681/705 diag+exit-1 boundaries, sled.cpp:97 dir creation; fixed inherited link/UIAA/keypair defects; 12/12 startup checks + full suite pass |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*

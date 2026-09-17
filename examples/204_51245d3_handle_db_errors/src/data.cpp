@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <iostream>
 #include <cstdio>
-
 // NEW in db8a0c5: closest parent logic for PDU ordering
 #include <variant>
 
@@ -26,28 +25,15 @@
 // NEW in dd749b8: versioned keypair format (1 byte version + 0xff + key)
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
+    // Tolerate a version-prefixed blob (random_string(8) + 0xff + ... or
+    // 1-byte version + 0xff + seed) left by earlier snapshots: strip the
+    // prefix to recover the raw 32-byte seed.
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    const size_t sep = keypair.find(static_cast<char>(0xff));
+    if (sep != std::string::npos) keypair.erase(0, sep + 1);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }

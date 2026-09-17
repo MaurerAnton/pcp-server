@@ -1,5 +1,7 @@
 #include "utils.hpp"
 
+#include "crypto.hpp"
+
 #include <argon2.h>
 
 #include <algorithm>
@@ -102,23 +104,12 @@ std::optional<std::string> calculate_hash(const std::string& password) {
 
 }  // namespace utils
 
-// NEW in dd749b8: generate versioned keypair
-/// Returns a versioned keypair: 1 byte version (1) + 0xff + 32-byte Ed25519 key
-/// Version 1: 1 byte version (1) + 0xff + 32-byte Ed25519 key
+// NEW in dd749b8 (era): keypair storage. The raw 32-byte Ed25519 seed is the
+// only format every consumer accepts (crypto::Ed25519Key rejects other
+// lengths, producing empty signatures). Earlier snapshots stored a
+// "version-prefixed" blob instead; the loader in data.cpp strips that legacy
+// prefix when it encounters one.
 std::string utils::generate_keypair() {
-  std::string value = random_string(8);  // 8 bytes random prefix
-  value.push_back(static_cast<char>(0xff));
-  
-  // Version 1: 1 byte version (1) + 0xff + 32-byte Ed25519 key
-  value.push_back(static_cast<char>(1));  // version 1
-  value.push_back(static_cast<char>(0xff));
-  
-  // Generate Ed25519 keypair using our crypto library
-  // For now, generate random 32 bytes as placeholder
-  // In a full implementation, this would use crypto::generate_keypair()
-  std::string key = random_string(32);  // 32 bytes for Ed25519 key
-  value += key;
-  
-  return value;
+  return crypto::ed25519_generate_seed();  // 32 CSPRNG bytes (OpenSSL)
 }
 

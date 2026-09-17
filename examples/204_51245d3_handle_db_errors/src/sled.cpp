@@ -95,7 +95,14 @@ std::vector<std::pair<std::string, std::string>> Tree::iter_all() const {
 }
 
 Db Db::open(const std::filesystem::path& dir) {
-  std::filesystem::create_directories(dir);
+  std::error_code error;
+  std::filesystem::create_directories(dir, error);
+  if (error) {
+    throw std::runtime_error(
+        "Database folder couldn't be created (e.g. due to missing permissions). "
+        "Please create the database folder yourself. Path: " + dir.string() +
+        ": " + error.message());
+  }
 
   // Reopening must describe every existing column family, so list them first.
   std::vector<std::string> existing;

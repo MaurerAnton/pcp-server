@@ -28,6 +28,8 @@
 #include <httplib.h>
 
 #include <csignal>
+#include <memory>
+#include <stdexcept>
 
 using json = nlohmann::json;
 #include <cstdlib>
@@ -656,10 +658,29 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
-  for (int i = 1; i < argc; ++i) {
-    const std::string arg = argv[i];
-    if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
-    if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+  try {
+    for (int i = 1; i < argc; ++i) {
+      const std::string arg = argv[i];
+      if (arg == "--port" || arg == "--data-dir") {
+        if (i + 1 == argc) throw std::invalid_argument("Missing value for " + arg);
+        const std::string value = argv[++i];
+        if (arg == "--port") {
+          size_t consumed = 0;
+          port = std::stoi(value, &consumed);
+          if (consumed != value.size() || port < 1 || port > 65535)
+            throw std::invalid_argument("Port must be an integer between 1 and 65535");
+        } else {
+          if (value.empty()) throw std::invalid_argument("Database path must not be empty");
+          dir_override = value;
+        }
+      } else {
+        throw std::invalid_argument("Unknown option: " + arg);
+      }
+    }
+  } catch (const std::exception& error) {
+    std::cerr << "It looks like your config is invalid. The following error occurred while parsing it: "
+              << error.what() << '\n';
+    return 1;
   }
 
   std::filesystem::path data_dir;
@@ -674,8 +695,18 @@ int main(int argc, char** argv) {
   // NEW in 6b3934e: configurable cache capacity (default 1GB)
   uint64_t cache_capacity = 1024 * 1024 * 1024;  // default 1GB
 
-  static Data data = Data::load_or_create(data_dir, cache_capacity);
-  data.set_hostname("localhost");
+  // 51245d3: report initialization errors instead of terminating on an
+  // uncaught exception. Construct directly from the factory's prvalue.
+  static std::unique_ptr<Data> storage;
+  try {
+    storage.reset(new Data(Data::load_or_create(data_dir, cache_capacity)));
+    storage->set_hostname("localhost");
+  } catch (const std::exception& error) {
+    std::cerr << "The database couldn't be loaded or created. The following error occurred: "
+              << error.what() << '\n';
+    return 1;
+  }
+  static Data& data = *storage;
   static Context ctx{&data};
 
   httplib::Server svr;
@@ -1635,6 +1666,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;
