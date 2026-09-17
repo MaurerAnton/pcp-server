@@ -74,6 +74,7 @@ class Db {
   // sled's unnamed root tree.
   void insert_root(const std::string& key, const std::string& value);
   std::optional<std::string> get_root(const std::string& key) const;
+  void erase_root(const std::string& key);
 
  private:
   explicit Db(rocksdb::DB* db) : db_(db) {}

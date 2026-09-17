@@ -141,6 +141,13 @@ json to_error_json(const Error& e) {
 
 void respond(httplib::Response& res, const json& body, int status) {
   res.status = status;
+  // CORS headers from ruma_wrapper::Responder (present since 34a53ce2;
+  // Max-Age joined later; all four in the tip era).
+  res.set_header("Access-Control-Allow-Origin", "*");
+  res.set_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  res.set_header("Access-Control-Allow-Headers",
+                 "Origin, X-Requested-With, Content-Type, Accept, Authorization");
+  res.set_header("Access-Control-Max-Age", "86400");
   res.set_content(body.dump(), "application/json");
 }
 

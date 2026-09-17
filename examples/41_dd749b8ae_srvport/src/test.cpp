@@ -21,10 +21,12 @@
 
 #include <csignal>
 #include <sys/wait.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <string>
 
 namespace {
@@ -102,10 +104,42 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- versions carry the era's list + unstable flag ----------------------
+  {
+    auto v = client.Get("/_matrix/client/versions");
+    bool versions_ok = false;
+    if (v && v->status == 200) {
+      auto body = nlohmann::json::parse(v->body, nullptr, false);
+      versions_ok =
+          !body.is_discarded() && body.contains("versions") &&
+          body["versions"].is_array() &&
+          std::find(body["versions"].begin(), body["versions"].end(), "r0.5.0") !=
+              body["versions"].end() &&
+          body.contains("unstable_features") &&
+          body["unstable_features"].value("org.matrix.e2e_cross_signing", false) == true;
+    }
+    expect(versions_ok, "versions list r0.5.0/r0.6.0 + e2e_cross_signing flag");
+  }
+
+  // ---- register_login: first POST /register -> 401 + flows (UIAA) -----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  bool first_401 = r && r->status == 401 &&
+                   r->body.find("m.login.dummy") != std::string::npos;
+  expect(first_401, "first register returns 401 + flows");
+
+  // Complete the m.login.dummy stage (upstream: dummy auth registers directly).
+  std::string session;
+  if (r && r->status == 401) {
+    auto body = nlohmann::json::parse(r->body, nullptr, false);
+    if (!body.is_discarded()) session = body.value("session", "");
+  }
+  auto reg = nlohmann::json::parse(reg_body, nullptr, false);
+  if (!reg.is_discarded()) {
+    reg["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+    r = client.Post("/_matrix/client/r0/register", reg.dump(), "application/json");
+  }
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -143,6 +177,18 @@ int main() {
     std::cout << "[dbg] sync=" << (r ? r->status : -1)
               << " bytes=" << (r ? r->body.size() : 0) << std::endl;
     bool signed_ok = false;
+    // NEW in dd749b8ae: key ids are version labels ("ed25519:<version>"),
+    // so the public key is resolved through the published key document —
+    // the same flow a federating homeserver uses.
+    std::map<std::string, std::string> key_by_id;
+    if (auto keys = client.Get("/_matrix/key/v2/server");
+        keys && keys->status == 200) {
+      auto doc = nlohmann::json::parse(keys->body, nullptr, false);
+      if (!doc.is_discarded() && doc.contains("verify_keys")) {
+        for (auto& [kid, entry] : doc["verify_keys"].items())
+          key_by_id[kid] = entry.value("key", "");
+      }
+    }
     std::string key_id, sig;
     if (r && r->status == 200) {
       auto body = nlohmann::json::parse(r->body, nullptr, false);
@@ -155,8 +201,9 @@ int main() {
           nlohmann::json to_verify = ev;
           to_verify.erase("signatures");
           to_verify.erase("unsigned");
-          signed_ok = crypto::ed25519_verify(
-              key_id.substr(8), to_verify.dump(), sig);
+          auto kit = key_by_id.find(key_id);
+          if (kit != key_by_id.end() && !kit->second.empty())
+            signed_ok = crypto::ed25519_verify(kit->second, to_verify.dump(), sig);
           if (signed_ok) break;
         }
       }

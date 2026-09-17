@@ -128,7 +128,8 @@ int main() {
   svr.Get("/_matrix/client/versions", [](const httplib::Request&, httplib::Response& res) {
     ruma::respond(res, ruma::MatrixResult<ruma::GetSupportedVersionsResponse>::ok(
                            ruma::GetSupportedVersionsResponse{
-                               .versions = {"r0.6.0"},
+                               .versions = {"r0.0.1", "r0.1.0", "r0.2.0", "r0.3.0",
+                                            "r0.4.0", "r0.5.0", "r0.6.0"},
                                .unstable_features = {},
                            }));
   });

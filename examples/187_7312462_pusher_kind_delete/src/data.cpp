@@ -23,21 +23,22 @@
 #include <cstdio>
 
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
-// The stored value is the raw 32-byte Ed25519 seed (upstream conduit stores
-// the seed directly; every keypair() consumer passes it to the crypto
-// functions, which require exactly 32 bytes).
+// NEW in dd749b8ae: versioned keypair format, <8-char version> 0xff <32B key>.
+// Blobs that don't split into a usable (version, key) are deleted and boot
+// fails, exactly like upstream (error!("Keypair invalid. Deleting...")).
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
-    // Tolerate a version-prefixed blob (1-byte version + 0xff + seed) left
-    // by earlier snapshots: strip the prefix to recover the raw seed.
-    std::string keypair = *existing;
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff)
-      keypair.erase(0, 2);
-    if (keypair.size() == 32) return keypair;
+    if (crypto::keypair_version(*existing).empty() ||
+        crypto::ed25519_public_b64(*existing).empty()) {
+      std::cerr << "[error] Keypair invalid. Deleting..." << std::endl;
+      storage.erase_root("keypair");
+      throw std::runtime_error("Private or public keys are invalid.");
+    }
+    return *existing;
   }
-  const std::string seed = crypto::ed25519_generate_seed();
-  storage.insert_root("keypair", seed);
-  return seed;
+  const std::string keypair = utils::generate_keypair();
+  storage.insert_root("keypair", keypair);
+  return keypair;
 }
 
 Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity)

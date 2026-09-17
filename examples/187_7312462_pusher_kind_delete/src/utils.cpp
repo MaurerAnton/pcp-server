@@ -1,5 +1,7 @@
 #include "utils.hpp"
 
+#include "crypto.hpp"
+
 #include <argon2.h>
 #include <openssl/rand.h>
 
@@ -111,11 +113,13 @@ std::optional<std::string> calculate_hash(const std::string& password) {
 
 }  // namespace utils
 
-// Returns a fresh 32-byte Ed25519 seed from a CSPRNG.
+// Returns a versioned keypair blob (NEW in dd749b8ae, utils.rs):
+// random_string(8) + 0xff + 32-byte Ed25519 secret from a CSPRNG.
+// The prefix is the key *version* label used in "ed25519:<version>" key ids.
 std::string utils::generate_keypair() {
-  std::string key(32, '\0');
-  std::random_device rd;
-  for (auto& byte : key) byte = static_cast<char>(rd());
-  return key;
+  std::string value = random_string(8);
+  value.push_back(static_cast<char>(0xff));
+  value += crypto::ed25519_generate_seed();
+  return value;
 }
 

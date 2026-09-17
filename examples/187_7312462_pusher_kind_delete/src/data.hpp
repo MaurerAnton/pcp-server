@@ -248,7 +248,7 @@ class Data {
 
   std::string hostname_;
   std::optional<std::string> jwt_secret_;
-  std::string keypair_;  // raw 32-byte Ed25519 seed
+  std::string keypair_;  // NEW in dd749b8ae: versioned blob (<version> 0xff <32B seed>)
   sled::Db db_storage_;
   database::Database db_;
 };

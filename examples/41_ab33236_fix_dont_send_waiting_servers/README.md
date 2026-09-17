@@ -10,6 +10,8 @@ Source: [`timokoesters/conduit@ab33236`](https://github.com/timokoesters/conduit
 | **Refactored event handling** into separate `handle_event` async function | **Translated** — Extracted `handle_federation_event` async method |
 | **Only send requests to servers not already waiting** | **Translated** — Check `waiting_servers_` before sending new requests |
 | **Used `FuturesUnordered` for concurrent handling** | **Translated** — Used `std::vector<std::future<>>` for concurrent handling |
+| Versioned keypairs from `dd749b8ae` (same era): `<version> 0xff <key>` storage, split at load, `ed25519:<version>` ids | **Translated** — same port as the `41_dd749b8ae_srvport` snapshot (crypto split, delete-and-fail recovery, version-labeled key doc) |
+| Era `/versions` (`r0.5.0`+`r0.6.0`, `org.matrix.e2e_cross_signing`) | **Translated** — was single `r0.6.0`, now matches |
 
 ## Implementation details
 

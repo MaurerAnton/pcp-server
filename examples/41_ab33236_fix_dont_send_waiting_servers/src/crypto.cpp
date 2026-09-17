@@ -3,7 +3,9 @@
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
+#include <optional>
 #include <random>
+#include <utility>
 
 namespace crypto {
 
@@ -147,8 +149,27 @@ std::string ed25519_generate_seed() {
   return seed;
 }
 
-std::string ed25519_public_b64(const std::string& seed) {
-  Ed25519Key key(seed);
+// NEW in dd749b8ae: keypair blobs are versioned: <version> 0xff <32B seed>.
+// Splits into (version, seed); nullopt unless the version is non-empty and
+// the seed is exactly 32 bytes (mirrors the upstream splitn + validation).
+std::optional<std::pair<std::string, std::string>> split_keypair(
+    const std::string& keypair) {
+  const size_t sep = keypair.find(static_cast<char>(0xff));
+  if (sep == std::string::npos || sep == 0) return std::nullopt;
+  std::string seed = keypair.substr(sep + 1);
+  if (seed.size() != 32) return std::nullopt;
+  return std::make_pair(keypair.substr(0, sep), std::move(seed));
+}
+
+std::string keypair_version(const std::string& keypair) {
+  auto parts = split_keypair(keypair);
+  return parts ? parts->first : std::string();
+}
+
+std::string ed25519_public_b64(const std::string& keypair) {
+  auto parts = split_keypair(keypair);
+  if (!parts) return "";
+  Ed25519Key key(parts->second);
   if (!key.pkey) return "";
   unsigned char pub[64];
   size_t len = sizeof(pub);
@@ -156,8 +177,10 @@ std::string ed25519_public_b64(const std::string& seed) {
   return base64_url_nopad(std::string(reinterpret_cast<const char*>(pub), len));
 }
 
-std::string ed25519_sign(const std::string& seed, const std::string& msg) {
-  Ed25519Key key(seed);
+std::string ed25519_sign(const std::string& keypair, const std::string& msg) {
+  auto parts = split_keypair(keypair);
+  if (!parts) return "";
+  Ed25519Key key(parts->second);
   if (!key.pkey) return "";
   EVP_MD_CTX* ctx = EVP_MD_CTX_new();
   size_t siglen = 0;
@@ -201,11 +224,11 @@ bool ed25519_verify(const std::string& pub_b64, const std::string& msg,
 }
 
 // ruma_signatures::sign_json.
-void sign_json(const std::string& hostname, const std::string& seed, json& obj) {
+void sign_json(const std::string& hostname, const std::string& keypair, json& obj) {
   json to_sign = obj;
   to_sign.erase("signatures");
-  const std::string key_id = "ed25519:" + ed25519_public_b64(seed);
-  const std::string sig = base64_url_nopad(ed25519_sign(seed, to_sign.dump()));
+  const std::string key_id = "ed25519:" + keypair_version(keypair);
+  const std::string sig = base64_url_nopad(ed25519_sign(keypair, to_sign.dump()));
 
   json host_sigs = json::object();
   host_sigs[key_id] = sig;
@@ -214,7 +237,7 @@ void sign_json(const std::string& hostname, const std::string& seed, json& obj) 
 
 // ruma_signatures::hash_and_sign_event: fills in the two TODO placeholders
 // that earlier commits carried ("AAAA..." hashes and "signature").
-void hash_and_sign_event(const std::string& hostname, const std::string& seed,
+void hash_and_sign_event(const std::string& hostname, const std::string& keypair,
                          json& event) {
   // 1) content hash over the REDACTED event (canonical JSON).
   const json redacted = redact(event);
@@ -224,9 +247,9 @@ void hash_and_sign_event(const std::string& hostname, const std::string& seed,
   json to_sign = event;
   to_sign.erase("signatures");
   to_sign.erase("unsigned");
-  const std::string key_id = "ed25519:" + ed25519_public_b64(seed);
+  const std::string key_id = "ed25519:" + keypair_version(keypair);
   const std::string sig =
-      base64_url_nopad(ed25519_sign(seed, to_sign.dump()));
+      base64_url_nopad(ed25519_sign(keypair, to_sign.dump()));
 
   json host_sigs = json::object();
   host_sigs[key_id] = sig;

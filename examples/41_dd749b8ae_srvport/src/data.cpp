@@ -8,11 +8,22 @@
 #include <cstdio>
 
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
+// NEW in dd749b8ae: versioned keypair format, <8-char version> 0xff <32B key>.
+// Blobs that don't split into a usable (version, key) are deleted and boot
+// fails, exactly like upstream (error!("Keypair invalid. Deleting...")).
 static std::string load_or_generate_keypair(sled::Db& storage) {
-  if (auto existing = storage.get_root("keypair")) return *existing;
-  const std::string seed = crypto::ed25519_generate_seed();
-  storage.insert_root("keypair", seed);
-  return seed;
+  if (auto existing = storage.get_root("keypair")) {
+    if (crypto::keypair_version(*existing).empty() ||
+        crypto::ed25519_public_b64(*existing).empty()) {
+      std::cerr << "[error] Keypair invalid. Deleting..." << std::endl;
+      storage.erase_root("keypair");
+      throw std::runtime_error("Private or public keys are invalid.");
+    }
+    return *existing;
+  }
+  const std::string keypair = utils::generate_keypair();
+  storage.insert_root("keypair", keypair);
+  return keypair;
 }
 
 Data::Data(const std::filesystem::path& dir)

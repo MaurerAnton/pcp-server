@@ -1,5 +1,7 @@
 #include "utils.hpp"
 
+#include "crypto.hpp"
+
 #include <argon2.h>
 
 #include <algorithm>
@@ -70,6 +72,14 @@ std::string random_string(size_t length) {
     out.push_back(kAlphabet[dist(rng)]);
   }
   return out;
+}
+
+// NEW in dd749b8ae (utils.rs): version prefix + 0xff + real key bytes.
+std::string generate_keypair() {
+  std::string value = random_string(8);
+  value.push_back(static_cast<char>(0xff));
+  value += crypto::ed25519_generate_seed();
+  return value;
 }
 
 /// Calculate a new hash for the given password.

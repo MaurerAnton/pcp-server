@@ -41,6 +41,39 @@ Notes:
 - Full fresh builds take ~20 min; incremental builds ~3–5 min.
 - Keep `/tmp` usage in check (`tmpfs` is small): remove stale `/tmp/test*`
   database dirs and helper binaries when done.
+- Background every build (`background=true`, log to a file): foreground
+  tool timeouts kill `cc1plus` mid-compile and surface as `Terminated`.
+  Sleep-poll the log; never `pkill -f` with a pattern that matches your
+  own shell command line (use the `[s]erver` bracket trick).
+- Before running any example's `./tests`, kill stray servers on its port
+  first — an orphan from an aborted run answers health checks and poisons
+  results (e.g. a re-registration returns 401 instead of 200).
+
+## DONE verification rule (mandatory as of 2026-09-17)
+
+A step may be marked DONE only with **two evidence citations** in its
+README/table note: (1) the example `file:line` implementing the behavior,
+(2) the upstream commit + file it mirrors. Spot-audits found DONE rows
+whose code diverged from the cited diff (e.g. step 04 claimed a 7-version
+list it never served; step 41 skipped half its commit), so claims without
+both citations are treated as unverified. Static `git status` + full
+`./tests` pass required before commit.
+
+## Fidelity remediation log
+
+- 2026-09-17, step 04 (`34a53ce2`): restored the dropped 7-version
+  `/versions` list and the 3 `Responder` CORS headers; corrected the README
+  claim. Verified by build + curl smoke (no harness at this era).
+- 2026-09-17, step 05 (`533260ed`): same inherited `/versions`/CORS fix.
+  Verified by build + curl smoke.
+- 2026-09-17, step 41 (`dd749b8ae`, both variant dirs): ported the missing
+  versioned-keypair half — `utils::generate_keypair`,
+  split/validate/delete-and-fail loader, `ed25519:<version>` key ids,
+  version-labeled key document; r0.5.0+r0.6.0+e2ee-flag versions; UIAA test
+  flow + key-doc-resolved signature checks. Both suites green.
+- 2026-09-17, lineage tip (187): same keypair port (replacing the raw-seed
+  workaround), era versions + 4 CORS headers incl. Max-Age. Full suite
+  green (52 checks).
 
 ## Step implementation status (lines of code)
 

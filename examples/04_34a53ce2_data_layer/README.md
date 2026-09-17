@@ -6,7 +6,7 @@ Source: [`timokoesters/conduit@34a53ce2`](https://github.com/timokoesters/condui
 
 | Rust change | C++ translation |
 |---|---|
-| Refactors the data layer into a `Data` class with `hostname`, `user_exists`, `user_add` methods. Adds the `username_password` tree and the full 7-version list r0.0.1..r0.6.0 in `/versions`. | Translated to C++ with the same wire shape and behavior. |
+| Refactors the data layer into a `Data` class with `hostname`, `user_exists`, `user_add` methods. Adds the `username_password` tree and the full 7-version list r0.0.1..r0.6.0 in `/versions`. | Translated, including the 7-version list and the `Responder` CORS headers (`Access-Control-Allow-Origin/Methods/Headers`). |
 
 ## Implementation details
 

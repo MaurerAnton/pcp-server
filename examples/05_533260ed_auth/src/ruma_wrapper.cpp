@@ -80,6 +80,11 @@ Ruma<RegisterRequest> Ruma<RegisterRequest>::from_request(const httplib::Request
 
 void respond(httplib::Response& res, const json& body, int status) {
   res.status = status;
+  // NEW in 34a53ce2 (was missing): CORS headers from ruma_wrapper::Responder.
+  res.set_header("Access-Control-Allow-Origin", "*");
+  res.set_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  res.set_header("Access-Control-Allow-Headers",
+                 "Origin, X-Requested-With, Content-Type, Accept, Authorization");
   res.set_content(body.dump(), "application/json");
 }
 

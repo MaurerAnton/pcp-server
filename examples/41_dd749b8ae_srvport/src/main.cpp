@@ -129,11 +129,11 @@ bool full_user_id_valid(const std::string& user_id, std::string* normalized) {
 // --- route handlers ------------------------------------------------------------
 
 ruma::MatrixResult<ruma::GetSupportedVersionsResponse> get_supported_versions_route() {
-  // Trimmed back to a single version in fa322689.
+  // r0.5.0 rejoined plus the e2ee cross-signing flag in c1c62b7e's refactor era.
   return ruma::MatrixResult<ruma::GetSupportedVersionsResponse>::ok(
       ruma::GetSupportedVersionsResponse{
-          .versions = {"r0.6.0"},
-          .unstable_features = {},
+          .versions = {"r0.5.0", "r0.6.0"},
+          .unstable_features = {{"org.matrix.e2e_cross_signing", true}},
       });
 }
 
@@ -1337,18 +1337,20 @@ int main(int argc, char** argv) {
   // server key document any homeserver needs to verify our signatures.
   auto server_keys_handler = [&ctx](const httplib::Request&,
                                     httplib::Response& res) {
-    const std::string pub_b64 =
-        crypto::ed25519_public_b64(ctx.data->keypair());
+    // NEW in dd749b8ae: keys are version-labeled ("ed25519:<version>").
+    const std::string keypair = ctx.data->keypair();
+    const std::string version = crypto::keypair_version(keypair);
+    const std::string pub_b64 = crypto::ed25519_public_b64(keypair);
     nlohmann::json doc{
         {"server_name", ctx.data->hostname()},
         {"verify_keys",
-         {{"ed25519:" + pub_b64,
+         {{"ed25519:" + version,
            {{"kty", "OKP"}, {"key", pub_b64}}}}},
         {"old_verify_keys", json::object()},
         {"valid_until_ts",
          utils::millis_since_unix_epoch() + 2ULL * 60 * 1000},  // cut to 2 min
     };
-    crypto::sign_json(ctx.data->hostname(), ctx.data->keypair(), doc);
+    crypto::sign_json(ctx.data->hostname(), keypair, doc);
     ruma::respond(res, doc);
   };
   svr.Get("/_matrix/key/v2/server", server_keys_handler);

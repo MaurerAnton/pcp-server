@@ -79,7 +79,7 @@ struct LoginResponse {
 
 struct GetSupportedVersionsResponse {
   std::vector<std::string> versions;
-  std::map<std::string, std::string> unstable_features;
+  std::map<std::string, nlohmann::json> unstable_features;
 };
 
 struct GetAliasResponse {

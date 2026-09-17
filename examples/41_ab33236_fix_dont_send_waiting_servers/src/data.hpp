@@ -207,7 +207,7 @@ class Data {
   explicit Data(const std::filesystem::path& dir);
 
   std::string hostname_;
-  std::string keypair_;  // raw 32-byte Ed25519 seed
+  std::string keypair_;  // NEW in dd749b8ae: versioned blob (<version> 0xff <32B seed>)
   sled::Db db_storage_;
   database::Database db_;
 };

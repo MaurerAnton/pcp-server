@@ -157,6 +157,10 @@ void Db::insert_root(const std::string& key, const std::string& value) {
            db_->DefaultColumnFamily(), key, value);
 }
 
+void Db::erase_root(const std::string& key) {
+  db_->Delete(rocksdb::WriteOptions(), db_->DefaultColumnFamily(), key);
+}
+
 std::optional<std::string> Db::get_root(const std::string& key) const {
   std::string value;
   const rocksdb::Status status =
