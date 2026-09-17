@@ -134,7 +134,7 @@ Notes:
 | 177 | 762255f | Simplify device creation | COVERED | 0 | Same login path as 890187e (final simplified form); behavior already equivalent, no change needed |
 | 178 | c65bde4 | Forward extremities | COVERED | 0 | Single-leaf replace semantics present via pdu_leaves_replace; force-update and PduEvent Ord have no consumers in this base (no ingest/state-res path) |
 | 178 | d2f406e | Bad events handling | COVERED | 0 | LRU-cache resizing N/A (no pdu/auth caches in this base); fetch_and_handle_events error paths don't exist here; get_auth_chain already in post-fce2236 form |
-| 179 | 260db9f | Load missing prev events | HOLLOW | 5897 | Scaffold only |
+| 179 | 260db9f | Load missing prev events | COVERED | 0 | first_pdu helper counterparts (room_exists/room_pdu_first) exist; the fetch restructuring targets absent ingest paths |
 | 179 | 3a6f264 | Multi eventid leaves | DONE | 6717 | pdu_leaves_replace takes leaf set (fork DAG support); pdu_append passes {event_id}; unit checks fork span + collapse; all tests pass |
 | 180 | 4cf3c43 | Canonical alias creation | DONE | 6670 | m.room.canonical_alias state event emitted when room_alias_name given; absent otherwise; all tests pass |
 | 180 | a897608 | Rollback tokio/rocket | NO OP | 0 | Rust dep rollback |
@@ -146,19 +146,19 @@ Notes:
 | 183 | 894b6ef | Resolved state current | HOLLOW | 5897 | Scaffold; state-res (step 83) does this |
 | 183 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold only |
 | 184 | 9410d3e | Long prev events fix | COVERED | 0 | Targets handle_incoming_pdu (outlier cutoff, timing logs) which doesn't exist in this base |
-| 184 | cd0c5c0 | Append state, tokio 1.1 | HOLLOW | 6471 | Scaffold only |
+| 184 | cd0c5c0 | Append state, tokio 1.1 | NO OP | 0 | Tokio API churn + dep upgrades; sync hunk is a sleep-API rename |
 | 185 | 3cf0145 | Room exists panic | NO OP | 0 | Upstream turned missing-room lookups into expect() panics; our base returns empty results instead — porting panics would be a regression |
 | 185 | 56b816a | Fix outlier tree | HOLLOW | 6471 | Scaffold; outlier in state-res (step 83) |
-| 186 | 2d69e81 | Push notification WIP | HOLLOW | 6471 | Scaffold; push stubbed |
+| 186 | 2d69e81 | Push notification WIP | DONE | 7496 | Pusher storage (sender+pushkey) + GET /pushers + POST /pushers/set with update-in-place; notification-sending half is upstream todo!() and out of scope; all tests pass |
 | 186 | 38effda | Delta calculation fix | COVERED | 0 | Same commit as 182 row; state-diff machinery absent from this base |
 | 187 | 7312462 | Pusher rules, unread count | HOLLOW | 6471 | Scaffold; push rules stubbed |
 | 187 | 9c3a8ed | Full optimizations | NO OP | 0 | Compiler config |
 | 188 | 1d7207b | Sync with dendrite | NO OP | 0 | Test compat |
 | 188 | ecd1e45 | Fetch more prev events | HOLLOW | 6471 | Scaffold; pdu_get works |
-| 189 | 6924dfc | Better appservice compat | HOLLOW | 6471 | Scaffold only |
+| 189 | 6924dfc | Better appservice compat | COVERED | 0 | State-content fix already in effect in get_state_route; sync rework needs absent state-hash machinery; PDU-to-appservice forwarding doesn't exist here |
 | 189 | bf7e019 | Better prev events, perf | HOLLOW | 6471 | Scaffold only |
-| 190 | 46d8a46 | Faster incoming txn | HOLLOW | 6471 | Scaffold only |
-| 190 | ea1e462 | Default config fix | HOLLOW | 5897 | Scaffold only |
+| 190 | 46d8a46 | Faster incoming txn | NO OP | 0 | Tracing attributes + dep upgrades only |
+| 190 | ea1e462 | Default config fix | NO OP | 0 | Example-toml renames + serde defaults; no config system in this base |
 | 191 | b09499c | No empty tokens | COVERED | 0 | Empty-word filter for message full-text search indexing; no search index exists in this base |
 | 191 | d49911c | m.login.token auth | DONE | 6877 | JWT HS256 token login (alg/sig/expiry checks, sub -> user); --jwt-secret flag; exact upstream errors; all tests pass |
 | 192 | 4956fb9 | Limit prev event fetch | HOLLOW | 5897 | Scaffold only |
