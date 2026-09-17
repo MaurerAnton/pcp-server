@@ -5,27 +5,35 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// UIAA (c85d363d) is translated, so the first register returns 401 with
+// the m.login.dummy flow and the second (dummy-auth) register succeeds.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
 // instead of using an in-process client.
 
 #include "crypto.hpp"
+#include "data.hpp"
 #include "routes.hpp"
 #include "ruma_wrapper.hpp"
+#include "server_server.hpp"
 
 #include <httplib.h>
 
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+
+#include <chrono>
 #include <csignal>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -81,6 +89,7 @@ int main() {
   // Spawn the real server binary as a child process.
   const std::string cmd = std::string(TEST_SERVER_BINARY) + " --port " + kPort +
                           " --data-dir " + data_dir.string() +
+                          " --jwt-secret testsecret123" +
                           " >> /tmp/opencode/child_server.log 2>&1 & echo $!";
   FILE* pipe = ::popen(cmd.c_str(), "r");
   if (!pipe) {
@@ -102,10 +111,25 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register_login: first POST /register -> 401 + flows (UIAA) -----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  bool first_401 = r && r->status == 401 &&
+                   r->body.find("m.login.dummy") != std::string::npos;
+  expect(first_401, "first register returns 401 + flows");
+
+  // Complete the m.login.dummy stage (upstream: dummy auth registers directly).
+  std::string session;
+  if (r && r->status == 401) {
+    auto body = nlohmann::json::parse(r->body, nullptr, false);
+    if (!body.is_discarded()) session = body.value("session", "");
+  }
+  auto reg = nlohmann::json::parse(reg_body, nullptr, false);
+  if (!reg.is_discarded()) {
+    reg["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+    r = client.Post("/_matrix/client/r0/register", reg.dump(), "application/json");
+  }
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -118,6 +142,93 @@ int main() {
   if (r && r->status == 200) {
     auto body = nlohmann::json::parse(r->body, nullptr, false);
     if (!body.is_discarded()) access_token = body.value("access_token", "");
+  }
+
+  // ---- NEW in 4cf3c43: canonical alias set on room creation -------------
+  // Returns the "alias" of the room's m.room.canonical_alias event in the
+  // /sync timeline, or "" when the room has none.
+  auto canonical_alias_of = [&](const std::string& room_id) {
+    std::string alias;
+    auto sync =
+        client.Get("/_matrix/client/r0/sync", {{"Authorization", "Bearer " + access_token}});
+    if (sync && sync->status == 200) {
+      auto body = nlohmann::json::parse(sync->body, nullptr, false);
+      if (!body.is_discarded() && body.contains("rooms") && body["rooms"].contains("join") &&
+          body["rooms"]["join"].contains(room_id)) {
+        for (auto& ev : body["rooms"]["join"][room_id]["timeline"]["events"]) {
+          if (ev.value("type", "") == "m.room.canonical_alias" && ev.contains("content"))
+            alias = ev["content"].value("alias", "");
+        }
+      }
+    }
+    return alias;
+  };
+  {
+    httplib::Headers auth{{"Authorization", "Bearer " + access_token}};
+    auto aliased = client.Post("/_matrix/client/r0/createRoom", auth,
+                               nlohmann::json{{"room_alias_name", "canoncheck"}}.dump(),
+                               "application/json");
+    expect(aliased && aliased->status == 200, "createRoom with alias returns 200");
+    if (aliased && aliased->status == 200) {
+      auto room = nlohmann::json::parse(aliased->body, nullptr, false);
+      expect(canonical_alias_of(room.value("room_id", "")) == "#canoncheck:localhost",
+             "creation sets m.room.canonical_alias state event");
+    }
+    auto plain = client.Post("/_matrix/client/r0/createRoom", auth,
+                             nlohmann::json::object().dump(), "application/json");
+    expect(plain && plain->status == 200, "createRoom without alias returns 200");
+    if (plain && plain->status == 200) {
+      auto room = nlohmann::json::parse(plain->body, nullptr, false);
+      expect(canonical_alias_of(room.value("room_id", "")).empty(),
+             "room without alias has no m.room.canonical_alias event");
+    }
+  }
+
+  // ---- NEW in 989a20e: rooms can be created with a version ------------------
+  // Returns the room_version found in the room's m.room.create event
+  // (via /sync timeline), or "" when absent.
+  auto create_version_of = [&](const std::string& room_id) {
+    std::string version;
+    auto sync =
+        client.Get("/_matrix/client/r0/sync", {{"Authorization", "Bearer " + access_token}});
+    if (sync && sync->status == 200) {
+      auto body = nlohmann::json::parse(sync->body, nullptr, false);
+      if (!body.is_discarded() && body.contains("rooms") && body["rooms"].contains("join") &&
+          body["rooms"]["join"].contains(room_id)) {
+        for (auto& ev : body["rooms"]["join"][room_id]["timeline"]["events"]) {
+          if (ev.value("type", "") == "m.room.create" && ev.contains("content"))
+            version = ev["content"].value("room_version", "");
+        }
+      }
+    }
+    return version;
+  };
+  {
+    httplib::Headers auth{{"Authorization", "Bearer " + access_token}};
+    // Explicit version 5 lands in the create event.
+    auto v5 = client.Post("/_matrix/client/r0/createRoom", auth,
+                          nlohmann::json{{"room_version", "5"}}.dump(), "application/json");
+    expect(v5 && v5->status == 200, "createRoom with room_version 5 returns 200");
+    if (v5 && v5->status == 200) {
+      auto room = nlohmann::json::parse(v5->body, nullptr, false);
+      expect(create_version_of(room.value("room_id", "")) == "5",
+             "create event carries room_version 5");
+    }
+    // Unsupported versions are rejected like upstream (M_UNSUPPORTED_ROOM_VERSION).
+    auto bad = client.Post("/_matrix/client/r0/createRoom", auth,
+                           nlohmann::json{{"room_version", "1"}}.dump(), "application/json");
+    expect(bad && bad->status == 400 &&
+               bad->body.find("M_UNSUPPORTED_ROOM_VERSION") != std::string::npos,
+           "createRoom with room_version 1 returns 400 M_UNSUPPORTED_ROOM_VERSION");
+    // No version requested: upstream default (6).
+    auto def = client.Post("/_matrix/client/r0/createRoom", auth, nlohmann::json::object().dump(),
+                           "application/json");
+    expect(def && def->status == 200, "createRoom without version returns 200");
+    if (def && def->status == 200) {
+      auto room = nlohmann::json::parse(def->body, nullptr, false);
+      expect(create_version_of(room.value("room_id", "")) == "6",
+             "create event defaults to room_version 6");
+    }
   }
 
   // ---- NEW in b0d9ccdb: stored events carry verifiable Ed25519 signatures ---
@@ -221,6 +332,150 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // ---- NEW in d49911c: m.login.token login via JWT -----------------------
+  // The test server runs with --jwt-secret testsecret123 (see spawn above).
+  {
+    const uint64_t now_s =
+        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                  std::chrono::system_clock::now().time_since_epoch())
+                                  .count());
+    auto make_jwt = [&](const std::string& secret, const std::string& sub,
+                        uint64_t exp) {
+      const std::string h =
+          crypto::base64_url_nopad(R"({"alg":"HS256","typ":"JWT"})");
+      const std::string p =
+          crypto::base64_url_nopad(nlohmann::json{{"sub", sub}, {"exp", exp}}.dump());
+      const std::string in = h + "." + p;
+      unsigned char mac[EVP_MAX_MD_SIZE];
+      unsigned int mac_len = 0;
+      HMAC(EVP_sha256(), secret.data(), static_cast<int>(secret.size()),
+           reinterpret_cast<const unsigned char*>(in.data()), in.size(), mac,
+           &mac_len);
+      return in + "." +
+             crypto::base64_url_nopad(
+                 std::string(reinterpret_cast<const char*>(mac), mac_len));
+    };
+    auto token_login = [&](const std::string& token) {
+      return client.Post("/_matrix/client/r0/login",
+                         nlohmann::json{{"type", "m.login.token"}, {"token", token}}.dump(),
+                         "application/json");
+    };
+    const std::string user = "@cheeky_monkey:localhost";
+    // Valid token logs in and yields a working access token.
+    auto ok = token_login(make_jwt("testsecret123", user, now_s + 3600));
+    bool ok_login = false;
+    if (ok && ok->status == 200) {
+      auto body = nlohmann::json::parse(ok->body, nullptr, false);
+      ok_login = !body.is_discarded() && body.value("user_id", "") == user &&
+                 !body.value("access_token", "").empty();
+    }
+    expect(ok_login, "m.login.token with valid JWT returns 200 + token");
+    // Expired tokens are rejected.
+    auto expired = token_login(make_jwt("testsecret123", user, now_s - 10));
+    expect(expired && expired->status == 400, "expired JWT login returns 400");
+    // Wrong secret fails verification.
+    auto forged = token_login(make_jwt("wrongsecret", user, now_s + 3600));
+    expect(forged && forged->status == 400, "wrong-secret JWT login returns 400");
+    // Garbage is not a token.
+    auto garbage = token_login("not.a.token");
+    expect(garbage && garbage->status == 400, "malformed JWT login returns 400");
+  }
+
+  // ---- NEW in fce2236: get_auth_chain terminates on cyclic auth graphs -----
+  // Fixtures are inserted verbatim (pdu_append rewrites auth_events).
+  // NOTE: runs in a forked child that _exit()s instead of returning: the
+  // system RocksDB (librocksdb.so.11.1.1) cannot cleanly close a database
+  // with >1 column family on this machine (~ColumnFamilySet `last_ref`
+  // assert; also reproducible with raw RocksDB calls), so the child never
+  // runs Data's destructor. The server is unaffected (it never closes its
+  // database either — it exits via signal).
+  {
+    const std::filesystem::path auth_dir =
+        std::filesystem::temp_directory_path() / "conduit-179-authchain";
+    std::filesystem::remove_all(auth_dir);
+    pid_t auth_pid = ::fork();
+    if (auth_pid == 0) {
+      int auth_failures = 0;
+      auto auth_expect = [&](bool condition, const char* what) {
+        std::cout << (condition ? "[PASS] " : "[FAIL] ") << what << std::endl;
+        if (!condition) ++auth_failures;
+      };
+      Data db = Data::load_or_create(auth_dir);
+      auto mk = [&](const std::string& id, std::vector<std::string> auth) {
+        nlohmann::json e{{"event_id", id},
+                         {"room_id", "!authchain:x"},
+                         {"type", "m.room.message"},
+                         {"sender", "@auth:x"},
+                         {"content", {{"msgtype", "m.text"}, {"body", id}}},
+                         {"auth_events", nlohmann::json::array()}};
+        for (auto& a : auth) e["auth_events"].push_back(a);
+        return e;
+      };
+      db.debug_insert_pdu("$A", "d!authchain:x#1", mk("$A", {"$B"}));
+      db.debug_insert_pdu("$B", "d!authchain:x#2", mk("$B", {"$A", "$C"}));
+      db.debug_insert_pdu("$C", "d!authchain:x#3", mk("$C", {}));
+      db.debug_insert_pdu("$D", "d!authchain:x#4", mk("$D", {"$missing"}));
+      // Must terminate despite the A<->B cycle; $A is reachable from itself.
+      auth_expect(federation::get_auth_chain(db, {"$A"}) ==
+                      std::set<std::string>{"$A", "$B", "$C"},
+                  "auth chain of $A is {A,B,C}, terminates on cycle");
+      auth_expect(federation::get_auth_chain(db, {"$C"}).empty(),
+                  "auth chain of $C (no auth events) is empty");
+      const auto dangling = federation::get_auth_chain(db, {"$D"});
+      auth_expect(dangling.size() == 1 && dangling.count("$missing") == 1,
+                  "dangling auth ref collected, missing pdu skipped");
+
+      // ---- NEW in 3a6f264: leaves accept multiple event ids ---------------
+      const std::string lroom = "!leaves:x";
+      const std::string luser = "@leaves:x";
+      auto lmk = [&](const std::string& id) {
+        return nlohmann::json{{"event_id", id},
+                              {"room_id", lroom},
+                              {"type", "m.room.message"},
+                              {"sender", luser},
+                              {"content", {{"msgtype", "m.text"}, {"body", id}}},
+                              {"auth_events", nlohmann::json::array()}};
+      };
+      db.debug_insert_pdu("$L1", "d!leaves:x#1", lmk("$L1"));
+      db.debug_insert_pdu("$L2", "d!leaves:x#2", lmk("$L2"));
+      // Join first: room_join appends a member event of its own, which would
+      // collapse the fork we are about to force.
+      auth_expect(db.room_join(lroom, luser), "leaves fixture: join room");
+      // Forcing two leaves enables a forked DAG instead of collapsing to one.
+      // The join left exactly one leaf behind, which force reports back.
+      auth_expect(db.pdu_leaves_replace(lroom, {"$L1", "$L2"}).size() == 1,
+                  "force two fork leaves, one previous leaf reported");
+      auth_expect(db.pdu_append("$C", lroom, lmk("$C")), "append C onto fork");
+      std::set<std::string> c_prev;
+      if (auto t = db.pdu_get("$C")) {
+        auto p = nlohmann::json::parse(*t, nullptr, false);
+        if (!p.is_discarded() && p.contains("prev_events"))
+          for (auto& e : p["prev_events"])
+            if (e.is_string()) c_prev.insert(e.get<std::string>());
+      }
+      auth_expect(c_prev == std::set<std::string>{"$L1", "$L2"},
+                  "C.prev_events spans both fork leaves");
+      // Appending collapses the fork back to the single new leaf.
+      auth_expect(db.pdu_append("$D", lroom, lmk("$D")), "append D");
+      std::set<std::string> d_prev;
+      if (auto t = db.pdu_get("$D")) {
+        auto p = nlohmann::json::parse(*t, nullptr, false);
+        if (!p.is_discarded() && p.contains("prev_events"))
+          for (auto& e : p["prev_events"])
+            if (e.is_string()) d_prev.insert(e.get<std::string>());
+      }
+      auth_expect(d_prev == std::set<std::string>{"$C"},
+                  "D.prev_events is just $C; fork collapsed");
+      std::cout << std::flush;
+      ::_exit(auth_failures ? 1 : 0);
+    }
+    int auth_status = 0;
+    ::waitpid(auth_pid, &auth_status, 0);
+    expect(WIFEXITED(auth_status) && WEXITSTATUS(auth_status) == 0,
+           "auth-chain checks pass in helper process");
+    std::filesystem::remove_all(auth_dir);
+  }
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 

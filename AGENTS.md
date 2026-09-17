@@ -160,7 +160,7 @@ Notes:
 | 190 | 46d8a46 | Faster incoming txn | HOLLOW | 6471 | Scaffold only |
 | 190 | ea1e462 | Default config fix | HOLLOW | 5897 | Scaffold only |
 | 191 | b09499c | No empty tokens | COVERED | 0 | Empty-word filter for message full-text search indexing; no search index exists in this base |
-| 191 | d49911c | m.login.token auth | HOLLOW | 6471 | Scaffold; m.login.password exists (step 13) |
+| 191 | d49911c | m.login.token auth | DONE | 6877 | JWT HS256 token login (alg/sig/expiry checks, sub -> user); --jwt-secret flag; exact upstream errors; all tests pass |
 | 192 | 4956fb9 | Limit prev event fetch | HOLLOW | 5897 | Scaffold only |
 | 192 | 4a92a29 | State res outline 3 | HOLLOW | 5897 | Scaffold; step 83 is final |
 | 193 | 63af3d3 | Step 5 state fetch | HOLLOW | 5897 | Scaffold only |

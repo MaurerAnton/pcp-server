@@ -6,6 +6,8 @@
 //             no account -> M_FORBIDDEN "" 403 (both verbatim upstream).
 
 #include "routes.hpp"
+#include "appservice_server.hpp"
+#include "crypto.hpp"
 #include "utils.hpp"
 
 #include <argon2.h>
@@ -105,6 +107,9 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
   const std::string token = new_token();
   ctx->data->token_replace(user_id, device_id, token);
 
+  // NEW in 6e36081: log user registration
+  std::clog << "[info] " << user_id << " registered on this server\n";
+
   return ruma::MatrixResult<ruma::RegisterResponse>::ok(ruma::RegisterResponse{
       .access_token = token,
       .home_server = ctx->data->hostname(),
@@ -115,6 +120,35 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
 
 ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
                                                     const ruma::LoginRequest& body) {
+  std::string user_id;
+  // NEW in d49911c: m.login.token login. The user id comes from the JWT
+  // "sub" claim (upstream: jsonwebtoken HS256 + Validation::default()).
+  if (body.login_type == "m.login.token") {
+    const auto& secret = ctx->data->jwt_secret();
+    if (!secret) {
+      return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
+          .kind = ruma::ErrorKind::Unknown,
+          .message = "Token login is not supported (server has no jwt decoding key).",
+          .status_code = 400,
+      });
+    }
+    std::optional<nlohmann::json> payload;
+    if (body.token) payload = crypto::jwt_verify_hs256(*secret, *body.token);
+    if (!payload || !(*payload).contains("sub") || !(*payload)["sub"].is_string()) {
+      return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
+          .kind = ruma::ErrorKind::InvalidUsername,
+          .message = "Token is invalid.",
+          .status_code = 400,
+      });
+    }
+    if (!full_user_id_valid((*payload)["sub"].get<std::string>(), &user_id)) {
+      return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
+          .kind = ruma::ErrorKind::InvalidUsername,
+          .message = "Username is invalid.",
+          .status_code = 400,
+      });
+    }
+  } else {
   if (!body.user_is_matrix_id) {
     std::cerr << "[debug] Bad login type\n";
     return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
@@ -129,7 +163,6 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
     username = "@" + username + ":" + ctx->data->hostname();
   }
 
-  std::string user_id;
   if (!full_user_id_valid(username, &user_id)) {
     std::cerr << "[debug] Invalid UserId.\n";
     return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
@@ -174,6 +207,7 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
         .status_code = 403,
     });
   }
+  }  // password and other non-token login types
 
   const std::string device_id =
       body.device_id.value_or(utils::random_string(10));

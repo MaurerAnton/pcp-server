@@ -1,8 +1,10 @@
 #include "crypto.hpp"
 
 #include <openssl/evp.h>
+#include <openssl/hmac.h>
 #include <openssl/rand.h>
 
+#include <chrono>
 #include <random>
 
 namespace crypto {
@@ -233,5 +235,48 @@ void hash_and_sign_event(const std::string& hostname, const std::string& seed,
   event["signatures"] = {{hostname, std::move(host_sigs)}};
 }
 
+std::optional<json> jwt_verify_hs256(const std::string& secret,
+                                     const std::string& token) {
+  // Compact serialization: header_b64 + "." + payload_b64 + "." + sig_b64.
+  const size_t dot1 = token.find('.');
+  const size_t dot2 = token.find('.', dot1 == std::string::npos ? 0 : dot1 + 1);
+  if (dot1 == std::string::npos || dot2 == std::string::npos) return std::nullopt;
+  const std::string header_b64 = token.substr(0, dot1);
+  const std::string payload_b64 = token.substr(dot1 + 1, dot2 - dot1 - 1);
+  const std::string sig_b64 = token.substr(dot2 + 1);
+
+  json header = json::parse(b64url_decode(header_b64), nullptr, false);
+  if (header.is_discarded() || header.value("alg", "") != "HS256")
+    return std::nullopt;
+
+  const std::string signing_input = header_b64 + "." + payload_b64;
+  unsigned char mac[EVP_MAX_MD_SIZE];
+  unsigned int mac_len = 0;
+  if (!HMAC(EVP_sha256(), secret.data(), static_cast<int>(secret.size()),
+            reinterpret_cast<const unsigned char*>(signing_input.data()),
+            signing_input.size(), mac, &mac_len))
+    return std::nullopt;
+  const std::string expected = base64_url_nopad(
+      std::string(reinterpret_cast<const char*>(mac), mac_len));
+  // Constant-time compare (like jsonwebtoken's verification path).
+  if (expected.size() != sig_b64.size()) return std::nullopt;
+  unsigned char diff = 0;
+  for (size_t i = 0; i < expected.size(); ++i)
+    diff |= static_cast<unsigned char>(expected[i] ^ sig_b64[i]);
+  if (diff != 0) return std::nullopt;
+
+  json payload = json::parse(b64url_decode(payload_b64), nullptr, false);
+  if (payload.is_discarded() || !payload.is_object()) return std::nullopt;
+  // Validation::default() enforces exp when present.
+  if (payload.contains("exp")) {
+    if (!payload["exp"].is_number_unsigned()) return std::nullopt;
+    const uint64_t now_ms =
+        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::system_clock::now().time_since_epoch())
+                                  .count());
+    if (payload["exp"].get<uint64_t>() * 1000ULL <= now_ms) return std::nullopt;
+  }
+  return payload;
+}
 
 }  // namespace crypto

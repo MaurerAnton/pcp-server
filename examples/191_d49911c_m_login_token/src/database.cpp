@@ -49,11 +49,10 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
                    MultiValue ui, sled::Tree dn, MultiValue ul,
                    sled::Tree mf, sled::Tree ua,
                    sled::Tree ar, sled::Tree aa, sled::Tree pr,
+                    sled::Tree rs2,
                     sled::Tree ro,
                     sled::Tree ti,
-                    sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl,
-                   sled::Tree rs2,
-                   sled::Tree sp, sled::Tree ps, sled::Tree rsh)
+                    sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl)
      : userid_password(std::move(up)),
       userid_deviceids(std::move(ud)),
       userdeviceid_token(std::move(ut)),
@@ -72,17 +71,13 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
       alias_roomid(std::move(ar)),
       aliasid_alias(std::move(aa)),
       publicroomids(std::move(pr)),
+      roomserverids(std::move(rs2)),
       roomuseroncejoinedids(std::move(ro)),
       userdevicetxnid_response(std::move(ti)),
       backupid_algorithm(std::move(ba)),
       backupid_etag(std::move(be)),
       backupkeyid_backup(std::move(bb)),
-      backup_latest(std::move(bl)),
-      roomserverids(std::move(rs2)),
-      // NEW in c4f5a0a6: state resolution trees
-      stateid_pduid(std::move(sp)),
-      pduid_statehash(std::move(ps)),
-      roomid_statehash(std::move(rsh)) {}
+      backup_latest(std::move(bl)) {}
 
 Database Database::open(sled::Db* db) {
   return Database(db->open_tree("userid_password"),
@@ -103,17 +98,13 @@ Database Database::open(sled::Db* db) {
                   db->open_tree("alias_roomid"),
                   db->open_tree("aliasid_alias"),
                   db->open_tree("publicroomids"),
+                  db->open_tree("roomserverids"),
                   db->open_tree("roomuseroncejoinedids"),
                   db->open_tree("userdevicetxnid_response"),
                   db->open_tree("backupid_algorithm"),
                   db->open_tree("backupid_etag"),
                   db->open_tree("backupkeyid_backup"),
-                  db->open_tree("backup_latest"),
-                  db->open_tree("roomserverids"),
-                  // NEW in c4f5a0a6: state resolution trees
-                  db->open_tree("stateid_pduid"),
-                  db->open_tree("pduid_statehash"),
-                  db->open_tree("roomid_statehash"));
+                  db->open_tree("backup_latest"));
 }
 
 }  // namespace database

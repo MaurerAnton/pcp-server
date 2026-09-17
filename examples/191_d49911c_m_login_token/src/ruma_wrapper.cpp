@@ -11,6 +11,7 @@ const char* errcode(ErrorKind kind) {
     case ErrorKind::NotFound: return "M_NOT_FOUND";
     case ErrorKind::UserDeactivated: return "M_USER_DEACTIVATED";
     case ErrorKind::InvalidParam: return "M_INVALID_PARAM";
+    case ErrorKind::UnsupportedRoomVersion: return "M_UNSUPPORTED_ROOM_VERSION";
   }
   return "M_UNKNOWN";
 }
@@ -67,6 +68,11 @@ Ruma<LoginRequest> Ruma<LoginRequest>::from_request(const httplib::Request& req)
         parsed.password = it->get<std::string>();
       if (auto it = body.find("device_id"); it != body.end() && it->is_string())
         parsed.device_id = it->get<std::string>();
+      // NEW in d49911c: top-level login flow selector + token.
+      if (auto it = body.find("type"); it != body.end() && it->is_string())
+        parsed.login_type = it->get<std::string>();
+      if (auto it = body.find("token"); it != body.end() && it->is_string())
+        parsed.token = it->get<std::string>();
     }
   }
   Ruma<LoginRequest> wrapper;
@@ -301,6 +307,8 @@ Ruma<CreateRoomRequest> Ruma<CreateRoomRequest>::from_request(const httplib::Req
         wrapper.value.visibility = it->get<std::string>();
       if (auto it = body.find("room_alias_name"); it != body.end() && it->is_string())
         wrapper.value.room_alias_name = it->get<std::string>();
+      if (auto it = body.find("room_version"); it != body.end() && it->is_string())
+        wrapper.value.room_version = it->get<std::string>();
     }
   }
   return wrapper;

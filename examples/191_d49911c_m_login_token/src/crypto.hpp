@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <optional>
 #include <string>
 
 namespace crypto {
@@ -38,6 +39,15 @@ void hash_and_sign_event(const std::string& hostname, const std::string& seed,
 // signatures). Used for key documents and federation requests (no content
 // hash involved).
 void sign_json(const std::string& hostname, const std::string& seed, json& obj);
+
+// --- NEW in d49911c: m.login.token verification (jsonwebtoken HS256) --------
+// Verifies a compact JWT signed with the server's jwt_secret and returns its
+// payload. Checks alg == "HS256", the HMAC-SHA256 signature (constant-time
+// compare) and expiry ("exp" must be absent or in the future). Returns
+// nullopt on any failure. Mirrors jsonwebtoken::decode::<Claims> with
+// Validation::default().
+std::optional<json> jwt_verify_hs256(const std::string& secret,
+                                     const std::string& token);
 
 
 }  // namespace crypto

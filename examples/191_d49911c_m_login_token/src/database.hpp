@@ -45,11 +45,6 @@ class Database {
   MultiValue roomid_pduleaves;
   sled::Tree eventid_pduid;
   sled::Tree roomstateid_pdu;      // NEW: 'd'+room+0xff+type+0xff+state_key -> pdu
-  // NEW in c4f5a0a6: state resolution sled trees
-  sled::Tree stateid_pduid;         // StateId = StateHash + (EventType, StateKey) -> pdu
-  sled::Tree pduid_statehash;      // PDU id -> StateHash
-  // NEW in d73c6aa8: room id -> latest StateHash
-  sled::Tree roomid_statehash;
   sled::Tree userid_displayname;   // folded prerequisite (profile endpoints)
   MultiValue roomid_userids;       // NEW (folded prerequisite): room membership
   MultiValue userid_roomids;       // NEW
@@ -64,24 +59,22 @@ class Database {
   sled::Tree backup_latest;        // user -> latest version (folded base helper)
   sled::Tree userdevicetxnid_response;  // NEW in 4954df3c: txnid -> response bytes
   sled::Tree aliasid_alias;        // NEW in 3aa0c8ed: room+idx -> alias
-  sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
-  sled::Tree roomserverids;        // NEW in f7816b11d: room+0xff+server -> present
-  Media media;                     // NEW in 821c608c: media repository
+sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
+    sled::Tree roomserverids;       // NEW in 71500b1: room -> servers
+    Media media;                     // NEW in 821c608c: media repository
   Uiaa uiaa;                       // NEW in c85d363d: UIAA sessions
 
-  private:
+ private:
   Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
-            sled::Tree pp, MultiValue rl, sled::Tree ep,
-            sled::Tree rs, MultiValue ru, MultiValue ur,
-            MultiValue ui, sled::Tree dn, MultiValue ul,
-            sled::Tree mf, sled::Tree ua,
-            sled::Tree ar, sled::Tree aa, sled::Tree pr,
-            sled::Tree ro,
-            sled::Tree ti,
-            sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl,
-            sled::Tree rs2,
-            // NEW in c4f5a0a6: state resolution trees
-            sled::Tree sp, sled::Tree ps, sled::Tree rsh);
+           sled::Tree pp, MultiValue rl, sled::Tree ep,
+           sled::Tree rs, MultiValue ru, MultiValue ur,
+           MultiValue ui, sled::Tree dn, MultiValue ul,
+           sled::Tree mf, sled::Tree ua,
+           sled::Tree ar, sled::Tree aa, sled::Tree pr,
+           sled::Tree rs2,
+           sled::Tree ro,
+           sled::Tree ti,
+           sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl);
 };
 
 }  // namespace database

@@ -32,6 +32,7 @@ enum class ErrorKind {
   UserDeactivated,   // NEW in b8193984
   MissingToken,
   UnknownToken,
+  UnsupportedRoomVersion,  // NEW in 989a20e
 };
 
 struct Error {
@@ -63,6 +64,10 @@ struct LoginRequest {
   std::optional<std::string> user_localpart;
   std::optional<std::string> password;   // checked since 533260ed
   std::optional<std::string> device_id;
+  // NEW in d49911c: m.login.token login. Top-level "type" selects the flow
+  // (defaults to password for bodies that omit it).
+  std::string login_type = "m.login.password";
+  std::optional<std::string> token;
 };
 
 struct LoginResponse {
@@ -145,6 +150,7 @@ struct CreateRoomRequest {
   std::vector<std::string> invite;
   std::string visibility;         // NEW in 3aa0c8ed: "public" | "private"
   std::optional<std::string> room_alias_name;  // NEW in 3aa0c8ed
+  std::optional<std::string> room_version;     // NEW in 989a20e: "5" | "6"
   std::string user_id;  // resolved from token
 };
 
