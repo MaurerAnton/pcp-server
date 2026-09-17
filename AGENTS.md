@@ -143,40 +143,40 @@ Notes:
 | 182 | 265fab8 | Push rule settings 2 | DONE | 7220 | Upstream push.rs byte-identical to a119d85 (rebase duplicate); covered by the 181 snapshot |
 | 182 | 38effda | Delta calculation fix | COVERED | 0 | State-diff accumulation fix for shortstatehash machinery absent from this base |
 | 183 | 665aee1 | Less warnings | NO OP | 0 | Lint cleanup |
-| 183 | 894b6ef | Resolved state current | HOLLOW | 5897 | Scaffold; state-res (step 83) does this |
-| 183 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold only |
+| 183 | 894b6ef | Resolved state current | COVERED | 0 | State-res series; step 83 is final in this lineage |
+| 183 | 81e0564 | Better e2ee, faster events | COVERED | 0 | Membership/sync/rooms/sending rework on absent ingest + e2ee stores |
 | 184 | 9410d3e | Long prev events fix | COVERED | 0 | Targets handle_incoming_pdu (outlier cutoff, timing logs) which doesn't exist in this base |
 | 184 | cd0c5c0 | Append state, tokio 1.1 | NO OP | 0 | Tokio API churn + dep upgrades; sync hunk is a sleep-API rename |
 | 185 | 3cf0145 | Room exists panic | NO OP | 0 | Upstream turned missing-room lookups into expect() panics; our base returns empty results instead — porting panics would be a regression |
-| 185 | 56b816a | Fix outlier tree | HOLLOW | 6471 | Scaffold; outlier in state-res (step 83) |
+| 185 | 56b816a | Fix outlier tree | COVERED | 0 | Outlier tree; step 83 is final in this lineage |
 | 186 | 2d69e81 | Push notification WIP | DONE | 7496 | Pusher storage (sender+pushkey) + GET /pushers + POST /pushers/set with update-in-place; notification-sending half is upstream todo!() and out of scope; all tests pass |
 | 186 | 38effda | Delta calculation fix | COVERED | 0 | Same commit as 182 row; state-diff machinery absent from this base |
 | 187 | 7312462 | Pusher rules, unread count | DONE | 7527 | Null-kind pusher delete; rule matching/delivery + unread counts need absent sending/receipt machinery (out of scope); all tests pass |
 | 187 | 9c3a8ed | Full optimizations | NO OP | 0 | Compiler config |
 | 188 | 1d7207b | Sync with dendrite | NO OP | 0 | Test compat |
-| 188 | ecd1e45 | Fetch more prev events | HOLLOW | 6471 | Scaffold; pdu_get works |
+| 188 | ecd1e45 | Fetch more prev events | COVERED | 0 | 377-line fetch-path rework; no such paths in this base |
 | 189 | 6924dfc | Better appservice compat | COVERED | 0 | State-content fix already in effect in get_state_route; sync rework needs absent state-hash machinery; PDU-to-appservice forwarding doesn't exist here |
-| 189 | bf7e019 | Better prev events, perf | HOLLOW | 6471 | Scaffold only |
+| 189 | bf7e019 | Better prev events, perf | COVERED | 0 | Prev-fetch perf on absent ingest paths |
 | 190 | 46d8a46 | Faster incoming txn | NO OP | 0 | Tracing attributes + dep upgrades only |
 | 190 | ea1e462 | Default config fix | NO OP | 0 | Example-toml renames + serde defaults; no config system in this base |
 | 191 | b09499c | No empty tokens | COVERED | 0 | Empty-word filter for message full-text search indexing; no search index exists in this base |
 | 191 | d49911c | m.login.token auth | DONE | 6877 | JWT HS256 token login (alg/sig/expiry checks, sub -> user); --jwt-secret flag; exact upstream errors; all tests pass |
-| 192 | 4956fb9 | Limit prev event fetch | HOLLOW | 5897 | Scaffold only |
-| 192 | 4a92a29 | State res outline 3 | HOLLOW | 5897 | Scaffold; step 83 is final |
-| 193 | 63af3d3 | Step 5 state fetch | HOLLOW | 5897 | Scaffold only |
-| 193 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold; no avatar/blurhash store |
-| 194 | 168ae8d | Fill event map | HOLLOW | 5897 | Scaffold only |
-| 194 | dd87066 | Efficient auth chain | HOLLOW | 6471 | Scaffold; auth chain cache in 168 |
-| 195 | 9f8c45c | E2EE over federation | HOLLOW | 6471 | Scaffold; no avatar/blurhash store |
-| 195 | d0b8d0f | Fix signature recursive | HOLLOW | 6471 | Scaffold; auth chain cache in 168 |
-| 196 | 9152b87 | Soft fail check | HOLLOW | 6471 | Scaffold only |
-| 196 | d108a73 | State res outline 4 | HOLLOW | 5897 | Scaffold; step 83 is final |
-| 197 | 5239262 | Box<ServerName> refactor | NO OP | 0 | Rust ownership |
-| 197 | afca61f | No retry soft failed | HOLLOW | 6471 | Scaffold; sync refactor in 168 |
-| 198 | 1601027 | Event id warning | HOLLOW | 6471 | Scaffold only |
-| 198 | 4cf530c | Event validation outlier | HOLLOW | 5897 | Scaffold; outlier in state-res (step 83) |
-| 199 | 632a134 | Appservice efficient | HOLLOW | 6471 | Scaffold only |
-| 199 | db0aee3 | Auth events step 6 | HOLLOW | 5897 | Scaffold; auth events in state-res (83) |
+| 192 | 4956fb9 | Limit prev event fetch | COVERED | 0 | Prev-fetch limits on absent ingest paths |
+| 192 | 4a92a29 | State res outline 3 | COVERED | 0 | State-res series; step 83 is final in this lineage |
+| 193 | 63af3d3 | Step 5 state fetch | COVERED | 0 | Federation state-fetch ingest path; step 83 is final in this lineage |
+| 193 | 81e0564 | Better e2ee, faster events | COVERED | 0 | Same commit as 183 row; ingest + e2ee stores absent |
+| 194 | 168ae8d | Fill event map | COVERED | 0 | State-res event-map fill; step 83 is final in this lineage |
+| 194 | dd87066 | Efficient auth chain | COVERED | 0 | LRU key-type/bucket change for cache + shorteventid subsystems absent here |
+| 195 | 9f8c45c | E2EE over federation | COVERED | 0 | Outgoing-send queue EDU/PDU encoding; no sending queue in this base |
+| 195 | d0b8d0f | Fix signature recursive | COVERED | 0 | Ingest signature/auth fetch recursion; no such path in this base |
+| 196 | 9152b87 | Soft fail check | COVERED | 0 | Shortstatehash-indexed sync state; no shortstatehash subsystem in this base |
+| 196 | d108a73 | State res outline 4 | COVERED | 0 | State-res series; step 83 is final in this lineage |
+| 197 | 5239262 | Box<ServerName> refactor | NO OP | 0 | Rust ownership/borrowck refactor; no behavior to translate |
+| 197 | afca61f | No retry soft failed | COVERED | 0 | Sync rework + soft-fail handling on absent ingest/sync-hash paths |
+| 198 | 1601027 | Event id warning | COVERED | 0 | Calculated-vs-claimed event-id check on federation ingest; no ingest path here |
+| 198 | 4cf530c | Event validation outlier | COVERED | 0 | Outlier/state-res machinery; step 83 is final in this lineage |
+| 199 | 632a134 | Appservice efficient | COVERED | 0 | Shortstatehash batching + sqlite changes; neither subsystem exists in this base |
+| 199 | db0aee3 | Auth events step 6 | COVERED | 0 | State-res series; auth events covered by step 83 |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
