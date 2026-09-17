@@ -64,6 +64,7 @@ FetchContent_MakeAvailable(nlohmann_json httplib)
 find_package(Threads REQUIRED)
 
 add_library(conduit_core STATIC
+  src/appservice_server.cpp
   src/handlers.cpp
   src/uiaa.cpp
   src/server_server.cpp

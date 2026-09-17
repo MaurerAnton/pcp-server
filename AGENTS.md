@@ -212,6 +212,7 @@ both citations are treated as unverified. Static `git status` + full
 | 199 | db0aee3 | Auth events step 6 | COVERED | 0 | State-res series; auth events covered by step 83 |
 | 204 | 51245d3 | Handle config/db startup errors | DONE | 6485 | main.cpp:681/705 diag+exit-1 boundaries, sled.cpp:97 dir creation; fixed inherited link/UIAA/keypair defects; 12/12 startup checks + full suite pass |
 | 203 | 88c6060 | Multi-eventid room leaves | DONE | 5959 | data.cpp:472 leaf-set replace (was single-ID despite old README claim); room_invite UB fixed (2ea9ab8 repair); forked-child unit checks + full suite pass |
+| 202 | 73d8766 | Configurable PDU cache capacity | DONE | 6657 | `examples/202_73d8766_pdu_cache_capacity/src/main.cpp:659–695`, `src/data.cpp:110–123/544–553` mirror `73d876643cf6d94f97dbe2658279c67f89dc130f:src/database.rs` config/default/construction + `src/database/rooms.rs` get_pdu; fresh build, 25 suite checks + 10 CLI checks pass. README records inherited warning/keypair/cache-coherence limitations. |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*

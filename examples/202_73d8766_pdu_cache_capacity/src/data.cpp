@@ -14,54 +14,124 @@
 #include <iostream>
 #include <cstdio>
 
-// NEW in 6b3934e: configurable cache capacity (placeholder for future implementation)
-// Note: The underlying RocksDB wrapper doesn't currently expose cache capacity configuration.
-// This parameter is accepted for API compatibility with Conduit's config.
+#include <list>
+#include <map>
+#include <memory>
+#include <mutex>
+
+// NEW in 6b3934e: configurable db cache capacity (RocksDB block cache TODO).
+// NEW in 73d8766: configurable PDU LRU cache capacity (implemented below).
 
 #include <algorithm>
 #include <iostream>
 #include <cstdio>
 
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
-// NEW in dd749b8: versioned keypair format (1 byte version + 0xff + key)
+// The raw 32-byte Ed25519 seed is the only format every consumer accepts
+// (crypto::Ed25519Key rejects other lengths -> empty signatures); legacy
+// version-prefixed blobs are stripped on load.
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    // Raw seeds are binary: 0xff inside a 32-byte seed is not a delimiter.
+    if (keypair.size() == 32) return keypair;
+    const size_t sep = keypair.find(static_cast<char>(0xff));
+    if (sep != std::string::npos) keypair.erase(0, sep + 1);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
 
-Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity)
-    : db_storage_(sled::Db::open(dir)), db_(database::Database::open(&db_storage_)) {
-  (void)cache_capacity;  // TODO: implement cache capacity configuration for RocksDB
+// --- NEW in 73d8766: PDU LRU cache -------------------------------------------
+// Upstream: Mutex<LruCache<EventId, Arc<PduEvent>>>, sized by
+// config.pdu_cache_capacity (default 100_000). This port caches serialized
+// PDU JSON on lookup, promoting hits and evicting the least recently used
+// entry. Like this upstream era, append/redaction do not update the cache.
+class Data::PduCache {
+ public:
+  explicit PduCache(std::size_t capacity) : capacity_(capacity) {}
+
+  std::optional<std::string> get(const std::string& event_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = entries_.find(event_id);
+    if (it == entries_.end()) return std::nullopt;
+    // Move to most-recently-used position.
+    order_.splice(order_.begin(), order_, it->second.order);
+    return it->second.value;
+  }
+
+  bool contains(const std::string& event_id) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return entries_.find(event_id) != entries_.end();
+  }
+
+  void put(const std::string& event_id, std::string value) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (capacity_ == 0) return;
+    const auto it = entries_.find(event_id);
+    if (it != entries_.end()) {
+      it->second.value = std::move(value);
+      order_.splice(order_.begin(), order_, it->second.order);
+      return;
+    }
+    while (entries_.size() >= capacity_ && !order_.empty()) {
+      entries_.erase(order_.back());
+      order_.pop_back();
+    }
+    order_.push_front(event_id);
+    entries_.emplace(event_id, Entry{std::move(value), order_.begin()});
+  }
+
+  std::size_t size() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return entries_.size();
+  }
+
+  void clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    entries_.clear();
+    order_.clear();
+  }
+
+ private:
+  struct Entry {
+    std::string value;
+    std::list<std::string>::iterator order;
+  };
+
+  std::size_t capacity_;
+  std::map<std::string, Entry> entries_;
+  std::list<std::string> order_;  // front = most recently used
+  mutable std::mutex mutex_;
+};
+
+Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity,
+           std::size_t pdu_cache_capacity)
+    : db_storage_(sled::Db::open(dir)),
+      db_(database::Database::open(&db_storage_)),
+      pdu_cache_(std::make_unique<PduCache>(pdu_cache_capacity)) {
+  (void)cache_capacity;  // db_cache_capacity_mb: RocksDB block cache TODO
   hostname_ = db_storage_.get_root("hostname").value_or("localhost");
   keypair_ = load_or_generate_keypair(db_storage_);
 }
 
-Data Data::load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity) {
-  return Data(dir, cache_capacity);
+Data Data::load_or_create(const std::filesystem::path& dir,
+                          uint64_t cache_capacity,
+                          std::size_t pdu_cache_capacity) {
+  return Data(dir, cache_capacity, pdu_cache_capacity);
 }
+
+std::size_t Data::pdu_cache_size() const { return pdu_cache_->size(); }
+
+bool Data::pdu_cache_contains(const std::string& event_id) const {
+  return pdu_cache_->contains(event_id);
+}
+
+void Data::pdu_cache_clear() { pdu_cache_->clear(); }
+
+Data::~Data() = default;
 
 void Data::set_hostname(const std::string& hostname) {
   hostname_ = hostname;
@@ -472,9 +542,13 @@ std::vector<std::string> Data::public_rooms() const {
 // --- PDU graph ------------------------------------------------------------------
 
 std::optional<std::string> Data::pdu_get(const std::string& event_id) const {
+  // NEW in 73d8766: serve from the in-memory LRU before touching RocksDB.
+  if (auto cached = pdu_cache_->get(event_id)) return *cached;
   const auto pdu_id = db_.eventid_pduid.get(event_id);
   if (!pdu_id) return std::nullopt;
-  return db_.pduid_pdus.get(*pdu_id);
+  auto text = db_.pduid_pdus.get(*pdu_id);
+  if (text) pdu_cache_->put(event_id, *text);
+  return text;
 }
 
 // NEW in 18bf6774: replace a PDU with the redacted form (rooms.rs

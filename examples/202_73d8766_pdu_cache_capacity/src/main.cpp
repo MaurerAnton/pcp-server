@@ -656,10 +656,28 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
+  std::size_t pdu_cache_capacity = 100000;  // 73d8766: entry count, not bytes
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
     if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+    if (arg == "--pdu-cache-capacity") {
+      if (i + 1 == argc) {
+        std::cerr << "--pdu-cache-capacity requires an unsigned 32-bit entry count\n";
+        return 1;
+      }
+      const std::string value = argv[++i];
+      try {
+        if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos)
+          throw std::invalid_argument("entry count");
+        const auto count = std::stoull(value);
+        if (count > UINT32_MAX) throw std::out_of_range("entry count");
+        pdu_cache_capacity = static_cast<std::size_t>(count);
+      } catch (const std::exception&) {
+        std::cerr << "Invalid --pdu-cache-capacity: expected 0..4294967295\n";
+        return 1;
+      }
+    }
   }
 
   std::filesystem::path data_dir;
@@ -674,7 +692,7 @@ int main(int argc, char** argv) {
   // NEW in 6b3934e: configurable cache capacity (default 1GB)
   uint64_t cache_capacity = 1024 * 1024 * 1024;  // default 1GB
 
-  static Data data = Data::load_or_create(data_dir, cache_capacity);
+  static Data data = Data::load_or_create(data_dir, cache_capacity, pdu_cache_capacity);
   data.set_hostname("localhost");
   static Context ctx{&data};
 
@@ -1635,6 +1653,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;

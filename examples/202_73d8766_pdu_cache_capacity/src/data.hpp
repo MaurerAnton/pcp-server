@@ -10,13 +10,17 @@
 // Folded prerequisites from skipped intermediate commits (needed context):
 //   room_join/room_users/rooms_joined via roomid_userids/userid_roomids,
 //   pdus_since(room, since) for per-room sync.
+//
+// NEW in 73d8766: configurable PDU LRU cache capacity (default 100_000).
 #pragma once
 
 #include "database.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,7 +35,9 @@ using ClosestParent = std::variant<ClosestParentAppend, ClosestParentInsert>;
 
 class Data {
  public:
-  static Data load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity = 1024 * 1024 * 1024);
+  static Data load_or_create(
+      const std::filesystem::path& dir, uint64_t cache_capacity = 1024 * 1024 * 1024,
+      std::size_t pdu_cache_capacity = 100000);  // 73d8766: default 100_000
 
   void set_hostname(const std::string& hostname);
   const std::string& hostname() const;
@@ -41,6 +47,12 @@ class Data {
   // temporary debug access
   std::vector<std::pair<std::string, std::string>> debug_userid_roomids() const;
   std::vector<std::pair<std::string, std::string>> debug_userid_leftroomids() const;
+
+  /// NEW in 73d8766: number of PDUs currently held in the in-memory LRU.
+  std::size_t pdu_cache_size() const;
+  bool pdu_cache_contains(const std::string& event_id) const;
+  /// NEW in 73d8766: force-evict all cached PDUs (test hook).
+  void pdu_cache_clear();
 
   bool user_exists(const std::string& user_id) const;
   void user_add(const std::string& user_id, const std::string& hash);
@@ -224,11 +236,27 @@ class Data {
                    const std::string& user_id);
   std::vector<std::string> rooms_invited(const std::string& user_id) const;
 
+ public:
+  // Out-of-line in data.cpp: PduCache is incomplete in this header
+  // (unique_ptr<PduCache> member requires a non-inline destructor).
+  ~Data();
+
  private:
-  explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity);
+  explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity,
+                std::size_t pdu_cache_capacity);
+
+  Data(const Data&) = delete;
+  Data& operator=(const Data&) = delete;
 
   std::string hostname_;
   std::string keypair_;  // raw 32-byte Ed25519 seed
   sled::Db db_storage_;
   database::Database db_;
+
+  // NEW in 73d8766: pdu_cache with a configurable capacity (upstream:
+  // Mutex<LruCache<EventId, Arc<PduEvent>>> sized by
+  // config.pdu_cache_capacity, default 100_000). This port caches the
+  // serialized PDU JSON string per event id.
+  class PduCache;
+  std::unique_ptr<PduCache> pdu_cache_;
 };

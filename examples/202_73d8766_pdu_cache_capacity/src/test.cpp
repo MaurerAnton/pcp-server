@@ -5,9 +5,8 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// This snapshot implements UIAA: assert the initial 401 challenge, then
+// complete the m.login.dummy stage before checking registration and login.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
@@ -21,6 +20,7 @@
 
 #include <csignal>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -102,10 +102,22 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -221,6 +233,73 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // Deterministic capacity/recency test against the real Data lookup path.
+  // Isolate RocksDB lifetime in a child (multi-CF shutdown issue in this env).
+  const auto cache_dir = std::filesystem::path("/tmp/opencode") /
+                         ("conduit-202-cache-" + std::to_string(::getpid()));
+  std::filesystem::create_directories(cache_dir);
+  const pid_t cache_pid = ::fork();
+  if (cache_pid == 0) {
+    try {
+      Data db = Data::load_or_create(cache_dir, 1024 * 1024, 2);
+      const std::string room = "!cache:localhost";
+      const std::string user = "@cache:localhost";
+      expect(db.room_join(room, user), "cache fixture joins room");
+      for (const std::string id : {"$A", "$B", "$C"}) {
+        expect(db.pdu_append(id, room,
+                   {{"event_id", id}, {"room_id", room}, {"sender", user},
+                    {"type", "m.room.message"},
+                    {"content", {{"body", id}, {"msgtype", "m.text"}}}}),
+               "cache fixture appends PDU");
+      }
+      db.pdu_cache_clear();
+      const auto a = db.pdu_get("$A");
+      const auto b = db.pdu_get("$B");
+      expect(a && b && db.pdu_cache_size() == 2,
+             "capacity two holds two looked-up PDUs");
+      expect(db.pdu_get("$A") == a, "cache hit returns same PDU and promotes A");
+      expect(db.pdu_get("$C").has_value(), "third PDU loads from storage");
+      expect(db.pdu_cache_size() == 2 && db.pdu_cache_contains("$A") &&
+                 db.pdu_cache_contains("$C") && !db.pdu_cache_contains("$B"),
+             "LRU eviction removes B, not recently accessed A");
+      expect(db.pdu_get("$B") == b && db.pdu_cache_contains("$B") &&
+                 !db.pdu_cache_contains("$A") && db.pdu_cache_size() == 2,
+             "evicted B refetches unchanged and evicts A");
+      expect(!db.pdu_get("$missing") && db.pdu_cache_size() == 2,
+             "missing PDU is not cached");
+      std::cout << std::flush;
+      ::_exit(failures ? 1 : 0);
+    } catch (const std::exception& e) {
+      std::cerr << "cache test exception: " << e.what() << std::endl;
+      ::_exit(1);
+    }
+  }
+  int cache_status = 0;
+  const bool cache_waited = cache_pid > 0 &&
+      ::waitpid(cache_pid, &cache_status, 0) == cache_pid;
+  expect(cache_waited && WIFEXITED(cache_status) && WEXITSTATUS(cache_status) == 0,
+         "deterministic Data LRU tests pass");
+  for (std::size_t capacity : {0u, 1u}) {
+    const pid_t pid = ::fork();
+    if (pid == 0) {
+      try {
+        Data db = Data::load_or_create(cache_dir, 1024 * 1024, capacity);
+        expect(db.pdu_get("$A").has_value() && db.pdu_get("$B").has_value(),
+               "small-capacity cache can refetch persisted PDUs");
+        expect(db.pdu_cache_size() == capacity && !db.pdu_cache_contains("$A") &&
+                   db.pdu_cache_contains("$B") == (capacity == 1),
+               "zero disables caching; one retains only latest PDU");
+        std::cout << std::flush;
+        ::_exit(failures ? 1 : 0);
+      } catch (...) { ::_exit(1); }
+    }
+    int status = 0;
+    const bool waited = pid > 0 && ::waitpid(pid, &status, 0) == pid;
+    expect(waited && WIFEXITED(status) && WEXITSTATUS(status) == 0,
+           "small-capacity checks pass");
+  }
+  std::filesystem::remove_all(cache_dir);
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 

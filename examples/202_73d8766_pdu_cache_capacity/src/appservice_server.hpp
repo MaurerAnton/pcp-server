@@ -3,6 +3,8 @@
 #include "data.hpp"
 #include "ruma_wrapper.hpp"
 
+#include <map>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -51,7 +53,7 @@ public:
 
 private:
     class Data& data_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::map<std::string, AppserviceRegistration> appservices_;
 };
 
