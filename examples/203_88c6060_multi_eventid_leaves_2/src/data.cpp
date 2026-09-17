@@ -469,21 +469,25 @@ void Data::redact_pdu(const std::string& event_id) {
   db_.pduid_pdus.insert(*pdu_id, pdu.dump());
 }
 
-std::vector<std::string> Data::pdu_leaves_replace(const std::string& room_id,
-                                                  const std::string& event_id) {
-  std::vector<std::string> event_ids;
+std::vector<std::string> Data::pdu_leaves_replace(
+    const std::string& room_id, const std::vector<std::string>& event_ids) {
+  std::vector<std::string> prev_ids;
   for (const auto& [key, value] : db_.roomid_pduleaves.get_iter(room_id)) {
-    event_ids.push_back(value);
+    prev_ids.push_back(value);
   }
   db_.roomid_pduleaves.clear(room_id);
-  db_.roomid_pduleaves.add(room_id, event_id);
-  return event_ids;
+  for (const auto& event_id : event_ids)
+    db_.roomid_pduleaves.add(room_id, event_id);
+  return prev_ids;
 }
 
 bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
                       nlohmann::json event) {
+  // Since this PDU references all pdu_leaves we can update the leaves
+  // of the room (88c6060: local appends collapse to this event only;
+  // the federation join path passes the remote prev_events instead).
   const std::vector<std::string> prev_events =
-      pdu_leaves_replace(room_id, event_id);
+      pdu_leaves_replace(room_id, {event_id});
 
   // --- NEW in b6c0e9bf: state-event access control ---------------------------
   const std::string sender = event.value("sender", "");
@@ -939,9 +943,10 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   };
   const std::string event_id = crypto::reference_hash(event);
   event["event_id"] = event_id;
-  pdu_append(event_id, room_id, std::move(event));
+  const bool appended = pdu_append(event_id, room_id, std::move(event));
 
-  db_.userid_inviteroomids.add(user_id, room_id);
+  if (appended) db_.userid_inviteroomids.add(user_id, room_id);
+  return appended;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {

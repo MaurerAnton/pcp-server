@@ -72,8 +72,8 @@ class Data {
   std::optional<std::string> pdu_get(const std::string& event_id) const;
   /// NEW in 18bf6774: replace a PDU with its redacted form.
   void redact_pdu(const std::string& event_id);
-  std::vector<std::string> pdu_leaves_replace(const std::string& room_id,
-                                              const std::string& event_id);
+  std::vector<std::string> pdu_leaves_replace(
+      const std::string& room_id, const std::vector<std::string>& event_ids);
   /// b6c0e9bf: returns false (and stores nothing) when unauthorized.
   bool pdu_append(const std::string& event_id, const std::string& room_id,
                   nlohmann::json event);
