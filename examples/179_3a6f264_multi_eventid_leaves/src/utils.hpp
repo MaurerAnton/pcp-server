@@ -21,4 +21,8 @@ std::string random_string(size_t length);  // Alphanumeric, like upstream's rng
 // Calculate a new hash for the given password (Argon2id encoded PHC string).
 std::optional<std::string> calculate_hash(const std::string& password);
 
+// Returns a fresh 32-byte Ed25519 seed from a CSPRNG (upstream conduit
+// stores the raw seed; consumers require exactly 32 bytes).
+std::string generate_keypair();
+
 }  // namespace utils

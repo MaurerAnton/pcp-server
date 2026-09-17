@@ -21,9 +21,17 @@
 #include <string>
 #include <vector>
 
+// NEW in db8a0c5: ClosestParent types for PDU insertion ordering
+struct ClosestParentAppend {};
+struct ClosestParentInsert {
+    uint64_t count;
+};
+
+using ClosestParent = std::variant<ClosestParentAppend, ClosestParentInsert>;
+
 class Data {
  public:
-  static Data load_or_create(const std::filesystem::path& dir);
+  static Data load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity = 1024 * 1024 * 1024);
 
   void set_hostname(const std::string& hostname);
   const std::string& hostname() const;
@@ -33,6 +41,10 @@ class Data {
   // temporary debug access
   std::vector<std::pair<std::string, std::string>> debug_userid_roomids() const;
   std::vector<std::pair<std::string, std::string>> debug_userid_leftroomids() const;
+  // Test hook (fce2236): store a PDU verbatim, bypassing pdu_append's auth
+  // checks and auth_events rewrite, so fixtures can carry exact auth graphs.
+  void debug_insert_pdu(const std::string& event_id, const std::string& pdu_id,
+                        const nlohmann::json& event);
 
   bool user_exists(const std::string& user_id) const;
   void user_add(const std::string& user_id, const std::string& hash);
@@ -72,24 +84,14 @@ class Data {
   std::optional<std::string> pdu_get(const std::string& event_id) const;
   /// NEW in 18bf6774: replace a PDU with its redacted form.
   void redact_pdu(const std::string& event_id);
-  std::vector<std::string> pdu_leaves_replace(const std::string& room_id,
-                                              const std::string& event_id);
+  std::vector<std::string> pdu_leaves_replace(
+      const std::string& room_id, const std::vector<std::string>& event_ids);
   /// b6c0e9bf: returns false (and stores nothing) when unauthorized.
+  /// NEW in 12b0efa: pre-computed count and pdu_id for consistency between
+  /// pdu storage and state append.
   bool pdu_append(const std::string& event_id, const std::string& room_id,
-                  nlohmann::json event);
-  // NEW in c4f5a0a6: generate a new StateHash for an incoming state PDU.
-  // Returns the hash and updates the stateid_pduid / pduid_statehash trees.
-  std::string append_state_pdu(const std::string& room_id,
-                               const std::string& pdu_id,
-                               const std::string& state_key,
-                               const std::string& event_type);
-  // NEW in c4f5a0a6: compute a new StateHash from a set of state PDU ids.
-  std::string new_state_hash_id(const std::string& room_id);
-  // NEW in c4f5a0a6: get the current state of a room (all (type,key) -> pdu_id).
-  std::vector<std::pair<std::string, std::string>> current_state_pduids(
-      const std::string& room_id);
-  // NEW in d73c6aa8: get the StateHash of a specific PDU.
-  std::optional<std::string> pdu_statehash(const std::string& pdu_id) const;
+                  nlohmann::json event, uint64_t count = 0,
+                  const std::string& pdu_id = "");
   std::vector<std::string> pdus_all() const;
   /// NEW in 23cb550d: backwards pagination — PDUs of a room older than `until`.
   std::vector<std::string> pdus_until(const std::string& room_id,
@@ -100,9 +102,6 @@ class Data {
   uint64_t last_pdu_index(const std::string& room_id) const;
   /// NEW in 1f292c09: is this room known to us (has any PDU been stored)?
   bool room_exists(const std::string& room_id) const;
-  /// NEW in f7816b11d: participating servers of a room (federation).
-  void add_room_server(const std::string& room_id, const std::string& server);
-  std::vector<std::string> room_servers(const std::string& room_id) const;
 
   // --- NEW in 12a8c9ba: federation (server-side PDU serving) -----------------
   /// Current full state of a room as a list of PDU JSON objects.
@@ -112,6 +111,18 @@ class Data {
       const std::string& room_id, const std::vector<std::string>& event_ids) const;
   /// All PDUs of a room (used by /backfill), as JSON objects.
   std::vector<nlohmann::json> federation_pdus_of_room(const std::string& room_id) const;
+// NEW in 71500b1: get participating servers in a room
+  std::vector<std::string> room_servers(const std::string& room_id) const;
+
+  // NEW in db8a0c5: find closest parent for PDU insertion ordering
+  std::optional<std::variant<ClosestParentAppend, ClosestParentInsert>> get_closest_parent(
+      const std::string& room_id,
+      const std::vector<std::string>& incoming_prev_ids,
+      const std::map<std::string, nlohmann::json>& their_state) const;
+
+  // NEW in db8a0c5: helper methods for PDU lookup
+  std::optional<std::string> get_pdu_id(const std::string& event_id) const;
+  uint64_t pdu_count(const std::string& pdu_id) const;
 
   // --- NEW in b6c0e9bf: access control ----------------------------------------
   bool is_joined(const std::string& user_id, const std::string& room_id) const;
@@ -193,6 +204,12 @@ class Data {
   void media_create(const std::string& mxc, const std::optional<std::string>& filename,
                     const std::string& content_type, const std::string& file);
   std::optional<database::Media::File> media_get(const std::string& mxc) const;
+  // NEW in aa5e9e6: upload thumbnail with dimensions
+  void media_upload_thumbnail(const std::string& mxc,
+                              const std::optional<std::string>& filename,
+                              const std::string& content_type,
+                              uint32_t width, uint32_t height,
+                              const std::string& file);
   // NEW: all pdus of one room with stream index > since.
   std::vector<std::string> pdus_since(const std::string& room_id,
                                       uint64_t since) const;
@@ -212,7 +229,7 @@ class Data {
   std::vector<std::string> rooms_invited(const std::string& user_id) const;
 
  private:
-  explicit Data(const std::filesystem::path& dir);
+  explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity);
 
   std::string hostname_;
   std::string keypair_;  // raw 32-byte Ed25519 seed

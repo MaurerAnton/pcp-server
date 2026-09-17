@@ -1,28 +1,55 @@
 #include "data.hpp"
 
 #include "crypto.hpp"
-#include "state_res.hpp"
 #include "utils.hpp"
 
 #include <algorithm>
 #include <iostream>
 #include <cstdio>
 
+// NEW in db8a0c5: closest parent logic for PDU ordering
+#include <variant>
+
+#include <algorithm>
+#include <iostream>
+#include <cstdio>
+
+// NEW in 6b3934e: configurable cache capacity (placeholder for future implementation)
+// Note: The underlying RocksDB wrapper doesn't currently expose cache capacity configuration.
+// This parameter is accepted for API compatibility with Conduit's config.
+
+#include <algorithm>
+#include <iostream>
+#include <cstdio>
+
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
+// The stored value is the raw 32-byte Ed25519 seed (upstream conduit stores
+// the seed directly; every keypair() consumer passes it to the crypto
+// functions, which require exactly 32 bytes).
 static std::string load_or_generate_keypair(sled::Db& storage) {
-  if (auto existing = storage.get_root("keypair")) return *existing;
+  if (auto existing = storage.get_root("keypair")) {
+    // Tolerate a version-prefixed blob (1-byte version + 0xff + seed) left
+    // by earlier snapshots: strip the prefix to recover the raw seed.
+    std::string keypair = *existing;
+    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff)
+      keypair.erase(0, 2);
+    if (keypair.size() == 32) return keypair;
+  }
   const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
 
-Data::Data(const std::filesystem::path& dir)
+Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity)
     : db_storage_(sled::Db::open(dir)), db_(database::Database::open(&db_storage_)) {
+  (void)cache_capacity;  // TODO: implement cache capacity configuration for RocksDB
   hostname_ = db_storage_.get_root("hostname").value_or("localhost");
   keypair_ = load_or_generate_keypair(db_storage_);
 }
 
-Data Data::load_or_create(const std::filesystem::path& dir) { return Data(dir); }
+Data Data::load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity) {
+  return Data(dir, cache_capacity);
+}
 
 void Data::set_hostname(const std::string& hostname) {
   hostname_ = hostname;
@@ -55,6 +82,12 @@ std::vector<std::pair<std::string, std::string>> Data::debug_userid_roomids() co
 
 std::vector<std::pair<std::string, std::string>> Data::debug_userid_leftroomids() const {
   return db_.userid_leftroomids.iter_all();
+}
+
+void Data::debug_insert_pdu(const std::string& event_id, const std::string& pdu_id,
+                            const nlohmann::json& event) {
+  db_.pduid_pdus.insert(pdu_id, event.dump());
+  db_.eventid_pduid.insert(event_id, pdu_id);
 }
 
 bool Data::is_deactivated(const std::string& user_id) const {
@@ -469,21 +502,27 @@ void Data::redact_pdu(const std::string& event_id) {
   db_.pduid_pdus.insert(*pdu_id, pdu.dump());
 }
 
+// NEW in 3a6f264: the provided event_ids become the new leaves, enabling an
+// event to carry multiple prev_events (forked DAG) instead of always
+// collapsing the room to a single leaf.
 std::vector<std::string> Data::pdu_leaves_replace(const std::string& room_id,
-                                                  const std::string& event_id) {
-  std::vector<std::string> event_ids;
+                                                  const std::vector<std::string>& event_ids) {
+  std::vector<std::string> prev_ids;
   for (const auto& [key, value] : db_.roomid_pduleaves.get_iter(room_id)) {
-    event_ids.push_back(value);
+    prev_ids.push_back(value);
   }
   db_.roomid_pduleaves.clear(room_id);
-  db_.roomid_pduleaves.add(room_id, event_id);
-  return event_ids;
+  for (const auto& event_id : event_ids) db_.roomid_pduleaves.add(room_id, event_id);
+  return prev_ids;
 }
 
 bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
-                      nlohmann::json event) {
+                      nlohmann::json event, uint64_t count,
+                      const std::string& pdu_id_in) {
+  // Since this PDU references all pdu_leaves we can update the leaves
+  // of the room (3a6f264: leaves are the PDU's own prev set).
   const std::vector<std::string> prev_events =
-      pdu_leaves_replace(room_id, event_id);
+      pdu_leaves_replace(room_id, {event_id});
 
   // --- NEW in b6c0e9bf: state-event access control ---------------------------
   const std::string sender = event.value("sender", "");
@@ -630,15 +669,25 @@ bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
   // hashes and fake "signature" become a real content hash and Ed25519 sig.
   crypto::hash_and_sign_event(hostname_, keypair_, event);
 
-  const std::string index_bytes =
-      db_.pduid_pdus.update_and_fetch("n" + room_id, utils::increment);
-  const uint64_t index = utils::u64_from_bytes(index_bytes);
-
+// NEW in 12b0efa: pre-compute count and pdu_id to ensure consistency between
+  // pdu storage and state append. This prevents random timeline reloads.
+  uint64_t index;
   std::string pdu_id;
-  pdu_id.push_back('d');
-  pdu_id += room_id;
-  pdu_id.push_back('#');
-  pdu_id += std::to_string(index);
+  if (count > 0 && !pdu_id_in.empty()) {
+    // Use pre-computed count and pdu_id
+    index = count;
+    pdu_id = pdu_id_in;
+  } else {
+    // Compute them now
+    const std::string index_bytes =
+        db_.pduid_pdus.update_and_fetch("n" + room_id, utils::increment);
+    index = utils::u64_from_bytes(index_bytes);
+
+    pdu_id.push_back('d');
+    pdu_id += room_id;
+    pdu_id.push_back('#');
+    pdu_id += std::to_string(index);
+  }
 
   const std::string pdu_json = event.dump();
   std::printf("[debug] %s\n", pdu_json.c_str());
@@ -665,100 +714,6 @@ bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
   }
 
   return true;
-}
-
-// NEW in c4f5a0a6: compute a new StateHash for an incoming state PDU.
-// This iterates the current room state (all (type,key) -> pdu_id pairs),
-// hashes them, and stores the new hash -> PDU mappings.
-std::string Data::append_state_pdu(const std::string& room_id,
-                                   const std::string& pdu_id,
-                                   const std::string& state_key,
-                                   const std::string& event_type) {
-  // Gather the current state PDU ids (all (type,key) -> pdu_id)
-  std::vector<std::string> pdu_ids;
-  for (const auto& state_text : room_state(room_id)) {
-    auto ev = nlohmann::json::parse(state_text, nullptr, false);
-    if (!ev.is_discarded()) {
-      // Construct a pdu_id-style identifier from event_id
-      // The key format here mirrors what's in eventid_pduid.
-      if (ev.contains("event_id")) {
-        pdu_ids.push_back(ev["event_id"].get<std::string>());
-      }
-    }
-  }
-  // Compute the new StateHash from the sorted PDU ids
-  const std::string state_hash = new_state_hash_id(room_id);
-  // Store pdu_id -> state_hash
-  db_.pduid_statehash.insert(pdu_id, state_hash);
-  // Store room_id -> state_hash (so we know the latest)
-  db_.roomid_statehash.insert(room_id, state_hash);
-  // For each state event, also store stateid_pduid entry
-  for (const auto& pid : pdu_ids) {
-    std::string stateid;
-    stateid += state_hash;
-    stateid.push_back(static_cast<char>(0xff));
-    stateid += event_type;
-    stateid.push_back(static_cast<char>(0xff));
-    stateid += state_key;
-    db_.stateid_pduid.insert(stateid, pid);
-  }
-  return state_hash;
-}
-
-// NEW in c4f5a0a6: compute a new StateHash. If the room has no events,
-// returns the SHA-256 of the room_id (representing "empty state").
-std::string Data::new_state_hash_id(const std::string& room_id) {
-  std::vector<std::string> pdu_ids;
-  // Scan roomstateid_pdu for current state PDUs
-  for (const auto& [key, value] : db_.roomstateid_pdu.iter_all()) {
-    // The key starts with 'd' + room_id + 0xff
-    std::string prefix;
-    prefix.push_back('d');
-    prefix += room_id;
-    prefix.push_back(static_cast<char>(0xff));
-    if (key.rfind(prefix, 0) == 0) {
-      auto ev = nlohmann::json::parse(value, nullptr, false);
-      if (!ev.is_discarded() && ev.contains("event_id")) {
-        pdu_ids.push_back(ev["event_id"].get<std::string>());
-      }
-    }
-  }
-  if (pdu_ids.empty()) {
-    // No state yet — hash the room_id itself
-    return state_res::new_state_hash({room_id});
-  }
-  return state_res::new_state_hash(pdu_ids);
-}
-
-// NEW in c4f5a0a6: get the current state of a room as (state_key, pdu_id) pairs.
-std::vector<std::pair<std::string, std::string>> Data::current_state_pduids(
-    const std::string& room_id) {
-  std::vector<std::pair<std::string, std::string>> result;
-  std::string prefix;
-  prefix.push_back('d');
-  prefix += room_id;
-  prefix.push_back(static_cast<char>(0xff));
-  for (const auto& [key, value] : db_.roomstateid_pdu.scan_prefix(prefix)) {
-    // The full key is 'd' + room + 0xff + type + 0xff + state_key
-    // Strip the prefix to get type + 0xff + state_key
-    std::string rest = key.substr(prefix.size());
-    auto sep = rest.find(static_cast<char>(0xff));
-    if (sep != std::string::npos) {
-      std::string state_key = rest.substr(sep + 1);
-      auto ev = nlohmann::json::parse(value, nullptr, false);
-      if (!ev.is_discarded() && ev.contains("event_id")) {
-        result.push_back({state_key, ev["event_id"].get<std::string>()});
-      }
-    }
-  }
-  return result;
-}
-
-// NEW in d73c6aa8: get the StateHash of a specific PDU.
-std::optional<std::string> Data::pdu_statehash(const std::string& pdu_id) const {
-  auto v = db_.pduid_statehash.get(pdu_id);
-  if (!v) return std::nullopt;
-  return *v;
 }
 
 std::vector<std::string> Data::pdus_all() const {
@@ -803,23 +758,6 @@ bool Data::room_exists(const std::string& room_id) const {
   return db_.pduid_pdus.get("n" + room_id).has_value();
 }
 
-// NEW in f7816b11d: participating servers of a room (federation).
-void Data::add_room_server(const std::string& room_id, const std::string& server) {
-  std::string key = room_id;
-  key.push_back(static_cast<char>(0xff));
-  key += server;
-  db_.roomserverids.insert(key, "");
-}
-
-std::vector<std::string> Data::room_servers(const std::string& room_id) const {
-  std::vector<std::string> out;
-  std::string prefix = room_id;
-  prefix.push_back(static_cast<char>(0xff));
-  for (const auto& [k, v] : db_.roomserverids.scan_prefix(prefix))
-    out.push_back(k.substr(room_id.size() + 1));
-  return out;
-}
-
 // --- NEW in 821c608c: media repository -----------------------------------------
 
 void Data::media_create(const std::string& mxc, const std::optional<std::string>& filename,
@@ -829,6 +767,15 @@ void Data::media_create(const std::string& mxc, const std::optional<std::string>
 
 std::optional<database::Media::File> Data::media_get(const std::string& mxc) const {
   return db_.media.get(mxc);
+}
+
+// NEW in aa5e9e6: upload thumbnail with dimensions
+void Data::media_upload_thumbnail(const std::string& mxc,
+                                  const std::optional<std::string>& filename,
+                                  const std::string& content_type,
+                                  uint32_t width, uint32_t height,
+                                  const std::string& file) {
+  db_.media.upload_thumbnail(mxc, filename, content_type, width, height, file);
 }
 
 bool Data::room_pdu_first(const std::string& room_id, uint64_t pdu_index) const {
@@ -876,7 +823,7 @@ std::vector<nlohmann::json> Data::federation_full_state(const std::string& room_
   std::map<std::string, nlohmann::json> latest;
   for (const auto& text : pdus_since(room_id, 0)) {
     nlohmann::json p;
-    try { p = nlohmann::json::parse(text); } catch (...) { continue; }
+    try { p = nlohmann::json::parse(text); } catch (const std::exception&) { continue; }
     if (!p.contains("type") || !p.contains("state_key")) continue;
     std::string k = p["type"].get<std::string>() + std::string(1, '\xff') +
                     p["state_key"].get<std::string>();
@@ -900,7 +847,7 @@ std::vector<nlohmann::json> Data::federation_auth_chain(
     auto t = pdu_get(id);
     if (!t) continue;
     nlohmann::json p;
-    try { p = nlohmann::json::parse(*t); } catch (...) { continue; }
+    try { p = nlohmann::json::parse(*t); } catch (const std::exception&) { continue; }
     out.push_back(p);
     if (p.contains("auth_events") && p["auth_events"].is_array()) {
       for (auto& a : p["auth_events"]) {
@@ -918,9 +865,25 @@ std::vector<nlohmann::json> Data::federation_auth_chain(
 std::vector<nlohmann::json> Data::federation_pdus_of_room(const std::string& room_id) const {
   std::vector<nlohmann::json> out;
   for (const auto& text : pdus_since(room_id, 0)) {
-    try { out.push_back(nlohmann::json::parse(text)); } catch (...) {}
+    try { out.push_back(nlohmann::json::parse(text)); } catch (const std::exception&) {}
   }
   return out;
+}
+
+// NEW in 71500b1: get participating servers in a room
+std::vector<std::string> Data::room_servers(const std::string& room_id) const {
+  std::vector<std::string> servers;
+  std::string prefix = "r" + room_id + "\xff";
+  auto entries = db_.roomserverids.scan_prefix(prefix);
+  for (const auto& [key, _] : entries) {
+    // Key format: "r" + room_id + 0xff + server_name
+    // Extract server_name from the end
+    size_t pos = key.rfind('\xff');
+    if (pos != std::string::npos && pos + 1 < key.size()) {
+      servers.push_back(key.substr(pos + 1));
+    }
+  }
+  return servers;
 }
 
 
@@ -939,9 +902,10 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   };
   const std::string event_id = crypto::reference_hash(event);
   event["event_id"] = event_id;
-  pdu_append(event_id, room_id, std::move(event));
+  const bool appended = pdu_append(event_id, room_id, std::move(event));
 
-  db_.userid_inviteroomids.add(user_id, room_id);
+  if (appended) db_.userid_inviteroomids.add(user_id, room_id);
+  return appended;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {
@@ -1000,7 +964,7 @@ std::string Data::backup_add_key(const std::string& user_id, const std::string& 
   long cur = 0;
   try {
     cur = std::stol(etag);
-  } catch (...) {
+  } catch (const std::exception&) {
   }
   std::string next = std::to_string(cur + 1);
   db_.backupid_etag.insert(ek, next);
@@ -1087,4 +1051,62 @@ void Data::backup_delete_room_key(const std::string& user_id, const std::string&
                                  const std::string& room_id, const std::string& session_id) {
   std::string k = user_id + '\xff' + version + '\xff' + room_id + '\xff' + session_id;
   db_.backupkeyid_backup.erase(k);
+}
+
+// NEW in db8a0c5: find closest parent for PDU insertion ordering
+std::optional<std::variant<ClosestParentAppend, ClosestParentInsert>> Data::get_closest_parent(
+    const std::string& room_id,
+    const std::vector<std::string>& incoming_prev_ids,
+    const std::map<std::string, nlohmann::json>& their_state) const {
+  // If the room is empty, no parent exists
+  if (db_.pduid_pdus.iter_all().empty()) {
+    return std::nullopt;
+  }
+
+  // If the last event in the room is one of the incoming prev_events
+  auto all_pdus = db_.pduid_pdus.iter_all();
+  if (!all_pdus.empty()) {
+    auto last = all_pdus.back();
+    try {
+      auto pdu_json = nlohmann::json::parse(last.second);
+      std::string last_event_id = pdu_json.value("event_id", "");
+      
+      if (std::find(incoming_prev_ids.begin(), incoming_prev_ids.end(), last_event_id) != incoming_prev_ids.end()) {
+        return ClosestParentAppend{};
+      }
+    } catch (const std::exception&) {
+      // Ignore parse errors
+    }
+  }
+
+  // Otherwise, walk back through the prev_ids to find a known ancestor
+  std::vector<std::string> prev_ids = incoming_prev_ids;
+  while (!prev_ids.empty()) {
+    std::string id = prev_ids.back();
+    prev_ids.pop_back();
+
+    // Check if we have this PDU in our database
+    if (auto pdu_id = get_pdu_id(id)) {
+      // Found a known ancestor - return the count to insert after
+      uint64_t count = pdu_count(*pdu_id);
+      return ClosestParentInsert{count};
+    }
+
+    // If not found, add its auth events to the search
+    // For simplicity, we'll skip auth chain traversal in this simplified version
+  }
+
+  // No common ancestor found
+  return std::nullopt;
+}
+
+// NEW in db8a0c5: helper methods for PDU lookup
+std::optional<std::string> Data::get_pdu_id(const std::string& event_id) const {
+  return db_.eventid_pduid.get(event_id);
+}
+
+uint64_t Data::pdu_count(const std::string& pdu_id) const {
+  // For now, return 0 as placeholder
+  // In a real implementation, we'd track the count in a separate tree
+  return 0;
 }
