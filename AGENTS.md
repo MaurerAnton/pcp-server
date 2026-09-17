@@ -139,18 +139,18 @@ Notes:
 | 180 | 4cf3c43 | Canonical alias creation | DONE | 6670 | m.room.canonical_alias state event emitted when room_alias_name given; absent otherwise; all tests pass |
 | 180 | a897608 | Rollback tokio/rocket | NO OP | 0 | Rust dep rollback |
 | 181 | 096e097 | Smaller cache, better prev | NO OP | 0 | LRU resize N/A (no caches in this base); server_server hunk is comment-only |
-| 181 | a119d85 | Push rule settings | HOLLOW | 6471 | Scaffold only; push rules stubbed (step 8) |
-| 182 | 265fab8 | Push rule settings 2 | HOLLOW | 6471 | Scaffold only |
-| 182 | 38effda | Delta calculation fix | HOLLOW | 5897 | Scaffold only |
+| 181 | a119d85 | Push rule settings | DONE | 7220 | Per-user global push ruleset (seeded defaults) + get/set/enabled/actions/delete routes, global-only; all tests pass |
+| 182 | 265fab8 | Push rule settings 2 | DONE | 7220 | Upstream push.rs byte-identical to a119d85 (rebase duplicate); covered by the 181 snapshot |
+| 182 | 38effda | Delta calculation fix | COVERED | 0 | State-diff accumulation fix for shortstatehash machinery absent from this base |
 | 183 | 665aee1 | Less warnings | NO OP | 0 | Lint cleanup |
 | 183 | 894b6ef | Resolved state current | HOLLOW | 5897 | Scaffold; state-res (step 83) does this |
 | 183 | 81e0564 | Better e2ee, faster events | HOLLOW | 6471 | Scaffold only |
 | 184 | 9410d3e | Long prev events fix | COVERED | 0 | Targets handle_incoming_pdu (outlier cutoff, timing logs) which doesn't exist in this base |
 | 184 | cd0c5c0 | Append state, tokio 1.1 | HOLLOW | 6471 | Scaffold only |
-| 185 | 3cf0145 | Room exists panic | HOLLOW | 5897 | Scaffold only |
+| 185 | 3cf0145 | Room exists panic | NO OP | 0 | Upstream turned missing-room lookups into expect() panics; our base returns empty results instead — porting panics would be a regression |
 | 185 | 56b816a | Fix outlier tree | HOLLOW | 6471 | Scaffold; outlier in state-res (step 83) |
 | 186 | 2d69e81 | Push notification WIP | HOLLOW | 6471 | Scaffold; push stubbed |
-| 186 | 38effda | Delta calculation fix | HOLLOW | 5897 | Scaffold only |
+| 186 | 38effda | Delta calculation fix | COVERED | 0 | Same commit as 182 row; state-diff machinery absent from this base |
 | 187 | 7312462 | Pusher rules, unread count | HOLLOW | 6471 | Scaffold; push rules stubbed |
 | 187 | 9c3a8ed | Full optimizations | NO OP | 0 | Compiler config |
 | 188 | 1d7207b | Sync with dendrite | NO OP | 0 | Test compat |
@@ -159,7 +159,7 @@ Notes:
 | 189 | bf7e019 | Better prev events, perf | HOLLOW | 6471 | Scaffold only |
 | 190 | 46d8a46 | Faster incoming txn | HOLLOW | 6471 | Scaffold only |
 | 190 | ea1e462 | Default config fix | HOLLOW | 5897 | Scaffold only |
-| 191 | b09499c | No empty tokens | HOLLOW | 6471 | Scaffold only |
+| 191 | b09499c | No empty tokens | COVERED | 0 | Empty-word filter for message full-text search indexing; no search index exists in this base |
 | 191 | d49911c | m.login.token auth | HOLLOW | 6471 | Scaffold; m.login.password exists (step 13) |
 | 192 | 4956fb9 | Limit prev event fetch | HOLLOW | 5897 | Scaffold only |
 | 192 | 4a92a29 | State res outline 3 | HOLLOW | 5897 | Scaffold; step 83 is final |

@@ -11,6 +11,7 @@ const char* errcode(ErrorKind kind) {
     case ErrorKind::NotFound: return "M_NOT_FOUND";
     case ErrorKind::UserDeactivated: return "M_USER_DEACTIVATED";
     case ErrorKind::InvalidParam: return "M_INVALID_PARAM";
+    case ErrorKind::UnsupportedRoomVersion: return "M_UNSUPPORTED_ROOM_VERSION";
   }
   return "M_UNKNOWN";
 }
@@ -301,6 +302,8 @@ Ruma<CreateRoomRequest> Ruma<CreateRoomRequest>::from_request(const httplib::Req
         wrapper.value.visibility = it->get<std::string>();
       if (auto it = body.find("room_alias_name"); it != body.end() && it->is_string())
         wrapper.value.room_alias_name = it->get<std::string>();
+      if (auto it = body.find("room_version"); it != body.end() && it->is_string())
+        wrapper.value.room_version = it->get<std::string>();
     }
   }
   return wrapper;

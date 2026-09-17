@@ -6,6 +6,8 @@
 //             no account -> M_FORBIDDEN "" 403 (both verbatim upstream).
 
 #include "routes.hpp"
+#include "appservice_server.hpp"
+#include "push.hpp"
 #include "utils.hpp"
 
 #include <argon2.h>
@@ -98,12 +100,25 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
   // Create user
   ctx->data->user_add(user_id, *hash);
 
+  // NEW in a119d85: seed the server-default push rules (upstream stores the
+  // m.push_rules account-data event; localpart seeds .m.rule.contains_user_name).
+  {
+    std::string localpart = user_id;
+    if (!localpart.empty() && localpart.front() == '@') localpart.erase(0, 1);
+    if (auto colon = localpart.find(':'); colon != std::string::npos)
+      localpart.erase(colon);
+    ctx->data->pushrules_set(user_id, push::default_ruleset(localpart));
+  }
+
   // Generate new device id if the user didn't specify one; add device; token.
   const std::string device_id =
       body.device_id.value_or(utils::random_string(10));
   ctx->data->device_add(user_id, device_id);
   const std::string token = new_token();
   ctx->data->token_replace(user_id, device_id, token);
+
+  // NEW in 6e36081: log user registration
+  std::clog << "[info] " << user_id << " registered on this server\n";
 
   return ruma::MatrixResult<ruma::RegisterResponse>::ok(ruma::RegisterResponse{
       .access_token = token,

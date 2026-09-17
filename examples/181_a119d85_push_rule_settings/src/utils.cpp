@@ -1,12 +1,13 @@
 #include "utils.hpp"
 
 #include <argon2.h>
+#include <openssl/rand.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <random>
 #include <cstring>
+#include <random>
 
 namespace utils {
 
@@ -58,16 +59,24 @@ std::string increment(const std::optional<std::string>& old) {
 }
 
 // pub fn random_string(length: usize) -> String — alphanumeric.
+// Upstream uses rand::rng() (ChaCha CSPRNG); the C++ translation draws from
+// OpenSSL RAND_bytes so access tokens / salts / ids stay unpredictable.
+// (A thread-local MT19937 here would leak its state through its outputs.)
 std::string random_string(size_t length) {
   static const char* kAlphabet =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  thread_local std::mt19937_64 rng{std::random_device{}()};
   const size_t alphabet_len = std::strlen(kAlphabet);  // 62
-  std::uniform_int_distribution<size_t> dist(0, alphabet_len - 1);
+  std::string rnd(length, '\0');
+  if (RAND_bytes(reinterpret_cast<unsigned char*>(rnd.data()),
+                 static_cast<int>(length)) != 1) {
+    // Extremely unlikely; fall back to std::random_device.
+    std::random_device rd;
+    for (auto& byte : rnd) byte = static_cast<char>(rd());
+  }
   std::string out;
   out.reserve(length);
   for (size_t i = 0; i < length; ++i) {
-    out.push_back(kAlphabet[dist(rng)]);
+    out.push_back(kAlphabet[static_cast<unsigned char>(rnd[i]) % alphabet_len]);
   }
   return out;
 }
@@ -101,3 +110,12 @@ std::optional<std::string> calculate_hash(const std::string& password) {
 }
 
 }  // namespace utils
+
+// Returns a fresh 32-byte Ed25519 seed from a CSPRNG.
+std::string utils::generate_keypair() {
+  std::string key(32, '\0');
+  std::random_device rd;
+  for (auto& byte : key) byte = static_cast<char>(rd());
+  return key;
+}
+
