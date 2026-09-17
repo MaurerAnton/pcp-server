@@ -624,11 +624,11 @@ bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
     }
 
     if (!authorized) {
-      std::cerr << "[debug] event not authorized\n";
+      // std::cerr << "[debug] event not authorized\n";
       return false;
     }
   } else if (!is_joined(sender, room_id)) {
-    std::cerr << "[debug] event not authorized (not joined)\n";
+    // std::cerr << "[debug] event not authorized (not joined)\n";
     return false;
   }
 

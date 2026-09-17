@@ -67,7 +67,7 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
   const std::string localpart = body.username.value_or("randomname");
   std::string user_id;
   if (!localpart_valid(localpart)) {
-    std::cerr << "[debug] Username was invalid\n";
+    // std::cerr << "[debug] Username was invalid\n";
     return ruma::MatrixResult<ruma::RegisterResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::InvalidUsername,
         .message = "Username was invalid.",
@@ -77,7 +77,7 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
   user_id = "@" + localpart + ":" + ctx->data->hostname();
 
   if (ctx->data->user_exists(user_id)) {
-    std::cerr << "[debug] ID already taken\n";
+    // std::cerr << "[debug] ID already taken\n";
     return ruma::MatrixResult<ruma::RegisterResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::UserInUse,
         .message = "Desired user ID is already taken.",
@@ -120,7 +120,7 @@ ruma::MatrixResult<ruma::RegisterResponse> register_route(
 ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
                                                     const ruma::LoginRequest& body) {
   if (!body.user_is_matrix_id) {
-    std::cerr << "[debug] Bad login type\n";
+    // std::cerr << "[debug] Bad login type\n";
     return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::Unknown,
         .message = "Bad login type.",
@@ -135,7 +135,7 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
 
   std::string user_id;
   if (!full_user_id_valid(username, &user_id)) {
-    std::cerr << "[debug] Invalid UserId.\n";
+    // std::cerr << "[debug] Invalid UserId.\n";
     return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::Unknown,
         .message = "Bad login type.",
@@ -147,7 +147,7 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
   if (const auto hash = ctx->data->password_hash_get(user_id)) {
     if (hash->empty()) {
       // b8193984: deactivated accounts store an empty password hash.
-      std::cerr << "[debug] The user has been deactivated.\n";
+      // std::cerr << "[debug] The user has been deactivated.\n";
       return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
           .kind = ruma::ErrorKind::UserDeactivated,
           .message = "The user has been deactivated",
@@ -162,7 +162,7 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
                         body.password->size()) == ARGON2_OK;
 
     if (!hash_matches) {
-      std::cerr << "[debug] Invalid password.\n";
+      // std::cerr << "[debug] Invalid password.\n";
       // Upstream's own test asserts errcode M_FORBIDDEN here.
       return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
           .kind = ruma::ErrorKind::Forbidden,
@@ -171,7 +171,7 @@ ruma::MatrixResult<ruma::LoginResponse> login_route(Context* ctx,
       });
     }
   } else {
-    std::cerr << "[debug] UserId does not exist (has no assigned password).\n";
+    // std::cerr << "[debug] UserId does not exist (has no assigned password).\n";
     return ruma::MatrixResult<ruma::LoginResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::Forbidden,
         .message = "",

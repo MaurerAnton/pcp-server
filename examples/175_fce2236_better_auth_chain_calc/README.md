@@ -12,11 +12,19 @@ this change.
 
 | Rust change | C++ translation |
 |---|---|
-| `get_auth_chain_recursive(event_id, found, db)` — `found` threaded through recursion, visited events skipped | **Implemented** — `federation::get_auth_chain_recursive` in `src/server_server.cpp` walks `pdu.auth_events` (string or `[id, hash]` tuple form), inserts unseen ids into `found`, recurses; missing PDUs warn and are skipped, malformed PDUs ignored |
-| `get_auth_chain(starting_events, db)` unions per-event chains | **Implemented** — `federation::get_auth_chain` in `src/server_server.cpp`, declared in `src/server_server.hpp` |
+| `get_auth_chain_recursive(event_id, found, db)` — `found` threaded through recursion, visited events skipped | `src/server_server.cpp:204–231` mirrors Conduit `fce22362d401227bd41e50a26cf53b697d6fb019:src/server_server.rs`. Inserts unseen IDs before recursion; missing PDUs warn. Port-specific deviation: malformed PDUs are ignored. |
+| `get_auth_chain(starting_events, db)` unions per-event chains | `src/server_server.cpp:234–241` mirrors Conduit `fce22362d401227bd41e50a26cf53b697d6fb019:src/server_server.rs`. Port-specific deviation: no upstream per-event cache. |
 | — | `Data::debug_insert_pdu` test hook (`src/data.{hpp,cpp}`) stores fixtures verbatim (`pdu_append` rewrites `auth_events` with its upstream `$auth_eventid` placeholder) |
 
 ## Tests
+
+Verification on 2026-09-17: `cmake --build build --clean-first -j1`
+completed successfully, followed by `./build/tests` with **ALL TESTS PASSED**
+(port 18099 checked unused first). Logs: `/tmp/opencode/175-clean-build.log`
+and `/tmp/opencode/175-verified-tests.log`. `ctest --test-dir build` found no
+registered tests, so it is not additional test coverage. The failed route-split
+files are no longer included or present in this example. Static-context capture
+warnings remain; this verification does not claim all C++ issues are fixed.
 
 `src/test.cpp` keeps the step-161 end-to-end suite (UIAA register, login,
 signatures, key document) and adds `fce2236` unit checks that run in a
@@ -36,11 +44,10 @@ ALL TESTS PASSED
 ## C++-only fixes applied in this snapshot (not upstream)
 
 - `src/main.cpp`: restored the dropped `svr.Post("/_matrix/client/r0/account/deactivate", …)`
-  line (a bare lambda is a syntax error); route-closing `});` written `} );`
-  (GCC 16.2.1 rejects `});` here with a spurious
-  "expected ';' before ')' token"); all `catch (...)` replaced with
-  `catch (const std::exception&)` / `catch (const nlohmann::json::parse_error&)`;
-  debug `std::cerr` lines removed.
+  registration. The historical `} );` spacing is not evidence of a GCC bug:
+  whitespace does not change these C++ tokens. Catch clauses now name exception
+  types, but handlers that ignore an exception or substitute an empty JSON object
+  still suppress errors; this is not a complete error-handling fix.
 - `src/server_server.cpp`: exception variable renamed `e` → `ex_var`
   (see shared-httplib note); explicit `<set>`/`<string>`/`<vector>` includes.
 - `src/data.cpp` / `src/utils.{hpp,cpp}`: the `dd749b8` "versioned keypair"
