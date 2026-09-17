@@ -32,6 +32,7 @@ enum class ErrorKind {
   UserDeactivated,   // NEW in b8193984
   MissingToken,
   UnknownToken,
+  UnsupportedRoomVersion,  // NEW in 989a20e
 };
 
 struct Error {
@@ -145,6 +146,7 @@ struct CreateRoomRequest {
   std::vector<std::string> invite;
   std::string visibility;         // NEW in 3aa0c8ed: "public" | "private"
   std::optional<std::string> room_alias_name;  // NEW in 3aa0c8ed
+  std::optional<std::string> room_version;     // NEW in 989a20e: "5" | "6"
   std::string user_id;  // resolved from token
 };
 

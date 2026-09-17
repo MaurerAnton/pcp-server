@@ -59,7 +59,7 @@ std::string url_decode(const std::string& in) {
         out.push_back(static_cast<char>(v));
         i += 2;
         continue;
-      } catch (...) { /* fall through */ }
+      } catch (const std::exception&) { /* fall through */ }
     } else if (in[i] == '+') {
       out.push_back(' ');
       continue;
@@ -129,8 +129,22 @@ ruma::MatrixResult<ruma::CreateRoomResponse> create_room_route(
   };
 
   // m.room.create must be the first event (auth: prev_events empty).
+  // NEW in 989a20e: honor the requested room version (5 or 6, default 6);
+  // anything else is M_UNSUPPORTED_ROOM_VERSION.
+  std::string room_version = "6";
+  if (body.room_version) {
+    if (*body.room_version == "5" || *body.room_version == "6") {
+      room_version = *body.room_version;
+    } else {
+      return ruma::MatrixResult<ruma::CreateRoomResponse>::err(ruma::Error{
+          .kind = ruma::ErrorKind::UnsupportedRoomVersion,
+          .message = "This server does not support that room version.",
+          .status_code = 400,
+      });
+    }
+  }
   append_state("m.room.create",
-               json{{"creator", creator}}, "");
+               json{{"creator", creator}, {"room_version", room_version}}, "");
 
   // Creator joins immediately after (c8ba9dce "proper room creation"):
   // otherwise the power_levels event would fail its own auth check because
@@ -176,6 +190,11 @@ ruma::MatrixResult<ruma::CreateRoomResponse> create_room_route(
       });
     }
     ctx->data->set_alias(alias, room_id);
+    // NEW in 4cf3c43: also emit an m.room.canonical_alias state event so
+    // clients (e.g. Element's room creation dialog) see it in the room
+    // state, like upstream and Synapse do.
+    append_state("m.room.canonical_alias",
+                 json{{"alias", alias}, {"alt_aliases", json::array()}}, "");
   }
 
   for (const auto& invitee : body.invite) {
@@ -324,7 +343,7 @@ ruma::MatrixResult<ruma::GetAliasResponse> get_alias_route(
   // First try local database
   auto room_id = ctx->data->id_from_alias(room_alias);
   if (!room_id) {
-    std::cerr << "[debug] Room alias not found locally.\n";
+    // std::cerr << "[debug] Room alias not found locally.\n";
 
     // If alias is remote (e.g., #room:server), try to resolve it from the remote server
     if (room_alias.rfind("#", 0) == 0) {
@@ -412,11 +431,11 @@ std::optional<std::string> send_join_request(
         *ctx->data, server, path,
         content);
     if (response && response->is_object() && !response->contains("errcode")) {
-      std::cerr << "[debug] Successfully joined via server: " << server << "\n";
+      // std::cerr << "[debug] Successfully joined via server: " << server << "\n";
       return server;
     } else {
-      std::cerr << "[debug] Join failed via server " << server
-                << ": " << (response ? response->dump() : "no response") << "\n";
+      // std::cerr << "[debug] Join failed via server " << server
+      //         << ": " << (response ? response->dump() : "no response") << "\n";
     }
   }
   return std::nullopt;
@@ -534,8 +553,8 @@ ruma::MatrixResult<ruma::CreateMessageEventResponse> create_message_event_route(
   try {
     content = json::parse(body.content_json);
     if (!content.is_object()) throw std::runtime_error("no object");
-  } catch (...) {
-    std::cerr << "[debug] No content.\n";
+  } catch (const std::exception&) {
+    // std::cerr << "[debug] No content.\n";
     return ruma::MatrixResult<ruma::CreateMessageEventResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::NotFound,
         .message = "No content.",
@@ -581,7 +600,7 @@ ruma::MatrixResult<ruma::CreateMessageEventResponse> create_message_event_route(
 ruma::MatrixResult<ruma::GetMessagesResponse> get_message_events_route(
     Context* ctx, const ruma::GetMessagesRequest& body) {
   if (body.dir == "f") {
-    std::cerr << "[debug] forward pagination: todo!() upstream, empty here\n";
+    // std::cerr << "[debug] forward pagination: todo!() upstream, empty here\n";
     return ruma::MatrixResult<ruma::GetMessagesResponse>::ok(
         ruma::GetMessagesResponse{.start = body.from, .end = ""});
   }
@@ -589,7 +608,7 @@ ruma::MatrixResult<ruma::GetMessagesResponse> get_message_events_route(
   uint64_t from = 0;
   try {
     from = static_cast<uint64_t>(std::stoull(body.from));
-  } catch (...) {
+  } catch (const std::exception&) {
     return ruma::MatrixResult<ruma::GetMessagesResponse>::err(ruma::Error{
         .kind = ruma::ErrorKind::NotFound,
         .message = "Invalid from.",
@@ -598,8 +617,8 @@ ruma::MatrixResult<ruma::GetMessagesResponse> get_message_events_route(
   }
 
   auto msgs = ctx->data->pdus_until(body.room_id, from);
-  std::cerr << "[dbg-msg] pdus_until(" << body.room_id << "," << from
-            << ") -> " << msgs.size() << "\n";
+  // std::cerr << "[dbg-msg] pdus_until(" << body.room_id << "," << from
+  //         << ") -> " << msgs.size() << "\n";
   std::reverse(msgs.begin(), msgs.end());  // newest first for dir=b
   return ruma::MatrixResult<ruma::GetMessagesResponse>::ok(
       ruma::GetMessagesResponse{.start = body.from,
@@ -682,7 +701,7 @@ int main(int argc, char** argv) {
 
   svr.Get("/_matrix/client/versions", [](const httplib::Request&, httplib::Response& res) {
     ruma::respond(res, get_supported_versions_route());
-  });
+  } );
 
   svr.Post("/_matrix/client/r0/register", [&ctx](const httplib::Request& req,
                                                  httplib::Response& res) {
@@ -733,7 +752,7 @@ int main(int argc, char** argv) {
     wrapper.value.username = username.empty() ? std::optional<std::string>()
                                               : std::optional<std::string>(username);
     ruma::respond(res, register_route(&ctx, wrapper.value));
-  });
+  } );
 
   // NEW in 67a1f21f: POST /account/password — UIAA (m.login.password), then
   // re-hash and log out all devices except the current one.
@@ -755,11 +774,7 @@ int main(int argc, char** argv) {
     }
 
     json body;
-    try {
-      body = json::parse(req.body);
-    } catch (...) {
-      body = json::object();
-    }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     const std::string new_password = body.value("new_password", "");
 
     // UIAA: m.login.password stage with the CURRENT password.
@@ -809,7 +824,7 @@ int main(int argc, char** argv) {
     }
 
     ruma::respond(res, json::object());
-  });
+  } );
 
   // NEW in b106d139: POST /logout — invalidates the token's device.
   svr.Post("/_matrix/client/r0/logout", [&ctx](const httplib::Request& req,
@@ -828,18 +843,18 @@ int main(int argc, char** argv) {
       return;
     }
     ruma::respond(res, json::object());
-  });
+  } );
 
   svr.Post("/_matrix/client/r0/login", [](const httplib::Request& req,
                                           httplib::Response& res) {
     auto wrapper = ruma::Ruma<ruma::LoginRequest>::from_request(req);
     ruma::respond(res, login_route(&ctx, wrapper.value));
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/directory/room/:room_alias",
           [](const httplib::Request& req, httplib::Response& res) {
             ruma::respond(res, get_alias_route(&ctx, req.path_params.at("room_alias")));
-          });
+          } );
 
   // NEW in df55e8ed: POST /rooms/<id>/upgrade — replace a room with a new
   // version, carrying over state and aliases (and tombstoning the old one).
@@ -942,7 +957,7 @@ int main(int argc, char** argv) {
              }
 
              ruma::respond(res, nlohmann::json{{"replacement_room", new_room}});
-           });
+           } );
 
   // POST /createRoom (folded prerequisite): random room id, m.room.create +
   // power_levels (+ optional name/topic) state events, creator joins, invites.
@@ -958,7 +973,7 @@ int main(int argc, char** argv) {
     }
     wrapper.value.user_id = *wrapper.user_id;  // sender resolved from token
     ruma::respond(res, create_room_route(&ctx, wrapper.value));
-  });
+  } );
 
   // NEW in 4cc0a070 (profile endpoints folded): displayname get/set/remove.
   svr.Get(R"(/_matrix/client/r0/profile/(.+)/displayname)",
@@ -971,7 +986,7 @@ int main(int argc, char** argv) {
                             nlohmann::json{{"errcode", "M_NOT_FOUND"},
                                            {"error", "Displayname not set"}},
                             404);
-          });
+          } );
 
   svr.Put(R"(/_matrix/client/r0/profile/(.+)/displayname)",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1001,7 +1016,7 @@ int main(int argc, char** argv) {
                             403);
              else
                ruma::respond(res, json::object());
-           });
+           } );
 
   // NEW in 515465f9: GET /profile/{user_id} — full profile; 404 when the user
   // does not exist (instead of returning an empty profile with 200).
@@ -1019,7 +1034,7 @@ int main(int argc, char** argv) {
             if (auto dn = ctx.data->displayname_get(user)) body["displayname"] = *dn;
             body["avatar_url"] = nullptr;
             ruma::respond(res, body, 200);
-          });
+          } );
 
   // Real membership: joining appends an m.room.member join state event.
   svr.Post(R"(/_matrix/client/r0/join/(.+))",
@@ -1131,7 +1146,7 @@ int main(int argc, char** argv) {
              ctx.data->pdu_append(event_id, room_id, std::move(event));
 
              ruma::respond(res, ruma::json{{"room_id", room_id}});
-           });
+           } );
 
   // NEW in c5313b3: POST /_matrix/client/r0/join/{roomIdOrAlias}
   // join_room_by_id_or_alias — supports both room ID and room alias,
@@ -1162,7 +1177,7 @@ int main(int argc, char** argv) {
              }
              const auto& response = std::get<ruma::JoinRoomByIdResponse>(result.result);
              ruma::respond(res, ruma::json{{"room_id", response.room_id}});
-           });
+           } );
 
   // NEW in abcce95d.
   svr.Post(R"(/_matrix/client/r0/rooms/(.+)/invite)",
@@ -1177,7 +1192,7 @@ int main(int argc, char** argv) {
              }
              wrapper.value.room_id = req.matches[1];
              invite_user_route(&ctx, wrapper.value, res);
-           });
+           } );
 
   // NEW in abcce95d.
   svr.Post("/_matrix/client/r0/user_directory/search",
@@ -1191,7 +1206,7 @@ int main(int argc, char** argv) {
                return;
              }
              search_users_route(&ctx, wrapper.value, res);
-           });
+           } );
 
   // NEW in 23cb550d (+ folded leave flow).
   svr.Post(R"(/_matrix/client/r0/rooms/(.+)/leave)",
@@ -1212,7 +1227,7 @@ int main(int argc, char** argv) {
                return;
              }
              ruma::respond(res, json::object());
-           });
+           } );
 
   svr.Post(R"(/_matrix/client/r0/rooms/(.+)/forget)",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1226,7 +1241,7 @@ int main(int argc, char** argv) {
              }
              ctx.data->room_forget(req.matches[1], *user);
              ruma::respond(res, json::object());
-           });
+           } );
 
   // NEW in 23cb550d: GET /rooms/<id>/messages — backwards pagination.
   svr.Get(R"(/_matrix/client/r0/rooms/(.+)/messages)",
@@ -1241,7 +1256,7 @@ int main(int argc, char** argv) {
             }
             wrapper.value.room_id = req.matches[1];
             ruma::respond(res, get_message_events_route(&ctx, wrapper.value));
-          });
+          } );
 
   // NEW in b6c0e9bf: state events (PUT /rooms/<id>/state/<type>[/<key>]) —
   // authorized by the power-level rules inside pdu_append.
@@ -1266,7 +1281,7 @@ int main(int argc, char** argv) {
       try {
         content = json::parse(req.body);
         if (!content.is_object()) throw std::runtime_error("no object");
-      } catch (...) {
+      } catch (const std::exception&) {
         ruma::respond(res, nlohmann::json{{"errcode", "M_NOT_FOUND"},
                                           {"error", "No content."}},
                       400);
@@ -1329,7 +1344,7 @@ int main(int argc, char** argv) {
               chunk.push_back(nlohmann::json::parse(pdu_text));
             }
             ruma::respond(res, nlohmann::json{{"chunk", std::move(chunk)}});
-          });
+          } );
 
   // NEW in df55e8ed verification: GET /rooms/<id>/state/<type>[/<state_key>]
   // (read current state event content; the upgrade test relies on it).
@@ -1406,13 +1421,13 @@ int main(int argc, char** argv) {
               return;
             }
             ruma::respond(res, nlohmann::json::parse(*pdu_text));
-          });
+          } );
 
   // Better public room directory (abcce95d).
   svr.Post("/_matrix/client/r0/publicRooms", [&ctx](const httplib::Request&,
                                                     httplib::Response& res) {
     ruma::respond(res, get_public_rooms_route(&ctx));
-  });
+  } );
 
   // Federation endpoint: GET /_matrix/federation/v1/publicRooms (Conduit 4e44fed)
   svr.Post("/_matrix/federation/v1/publicRooms",
@@ -1429,11 +1444,11 @@ int main(int argc, char** argv) {
              nlohmann::json body;
              try {
                body = nlohmann::json::parse(req.body, nullptr, false);
-             } catch (...) {
+             } catch (const std::exception&) {
                body = nlohmann::json::object();
              }
              ruma::respond(res, get_public_rooms_filtered_route(&ctx, body));
-           });
+           } );
 
   svr.Put(R"(/_matrix/client/r0/rooms/(.+)/send/(.+)/(.+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1453,7 +1468,7 @@ int main(int argc, char** argv) {
             if (auto dev = ctx.data->device_from_token(*token))
               wrapper.value.device_id = *dev;
             ruma::respond(res, create_message_event_route(&ctx, wrapper.value));
-          });
+          } );
 
   svr.Get("/_matrix/client/r0/sync", [&ctx](const httplib::Request& req,
                                             httplib::Response& res) {
@@ -1471,7 +1486,7 @@ int main(int argc, char** argv) {
       since = static_cast<uint64_t>(std::stoull(req.get_param_value("since")));
     const bool is_initial = since == 0;
     ruma::respond(res, sync_route(&ctx, *wrapper.user_id, is_initial, since));
-  });
+  } );
 
   // --- NEW in 1af6dd98: server-side federation identity --------------------
 
@@ -1482,7 +1497,7 @@ int main(int argc, char** argv) {
             res.set_content(
                 nlohmann::json{{"m.server", ctx.data->hostname()}}.dump(),
                 "application/json");
-          });
+          } );
 
   // GET /_matrix/federation/v1/version
   svr.Get("/_matrix/federation/v1/version",
@@ -1490,7 +1505,7 @@ int main(int argc, char** argv) {
             ruma::respond(res, nlohmann::json{
                                    {"server",
                                     {{"name", "Conduit"}, {"version", "0.1.0"}}}});
-          });
+          } );
 
   // GET /_matrix/key/v2/server (+ deprecated :key_id variant) — the signed
   // server key document any homeserver needs to verify our signatures.
@@ -1520,7 +1535,7 @@ int main(int argc, char** argv) {
       out.push_back({{"key", k}, {"value", v}});
     }
     res.set_content(out.dump(), "application/json");
-  });
+  } );
   svr.Get("/debug/userid_leftroomids", [&ctx](const httplib::Request&,
                                               httplib::Response& res) {
     nlohmann::json out = nlohmann::json::array();
@@ -1528,7 +1543,7 @@ int main(int argc, char** argv) {
       out.push_back({{"key", k}, {"value", v}});
     }
     res.set_content(out.dump(), "application/json");
-  });
+  } );
   svr.Get(R"(/_matrix/key/v2/server/(.+))", server_keys_handler);
 
   svr.Get(R"(/_matrix/key/v2/server/(.+))", server_keys_handler);
@@ -1555,7 +1570,7 @@ int main(int argc, char** argv) {
              return;
            }
              nlohmann::json body;
-             try { body = nlohmann::json::parse(req.body); } catch (...) { body = nlohmann::json::object(); }
+             try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
              // Parse request body manually since we don't have ruma::AppserviceRegistrationRequest
              nlohmann::json request_json;
              if (body.contains("url")) request_json["url"] = body["url"];
@@ -1568,7 +1583,7 @@ int main(int argc, char** argv) {
              }
              auto result = ctx.appservice_manager.register_appservice(request_json);
              ruma::respond(res, result);
-           });
+           } );
 
   // GET /_synapse/admin/v1/appservices/:id
   svr.Get(R"(/_synapse/admin/v1/appservices/(.+))",
@@ -1610,7 +1625,7 @@ int main(int argc, char** argv) {
                                            {"error", "Appservice not found"}},
                             404);
             }
-          });
+          } );
 
   // POST /_matrix/app/v1/transactions/:txnId (appservice transactions)
   svr.Put(R"(/_matrix/app/v1/transactions/(.+))",
@@ -1627,14 +1642,15 @@ int main(int argc, char** argv) {
             // Verify appservice token
             // TODO: Verify appservice token from request
             nlohmann::json body;
-            try { body = nlohmann::json::parse(req.body); } catch (...) { body = nlohmann::json::object(); }
+            try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
             std::string txn_id = req.matches[1];
             // Process transaction
             // TODO: Implement transaction handling
             ruma::respond(res, nlohmann::json{{"pdus", nlohmann::json::object()}});
-          });
+          } );
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;
@@ -1647,11 +1663,7 @@ int main(int argc, char** argv) {
     }
 
     json body;
-    try {
-      body = json::parse(req.body);
-    } catch (...) {
-      body = json::object();
-    }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     if (!body.contains("auth")) {
       ruma::respond(res,
                     nlohmann::json{
@@ -1697,13 +1709,13 @@ int main(int argc, char** argv) {
     std::clog << "[info] " << *user << " deactivated their account\n";
 
     ruma::respond(res, json{{"id_server_unbind_result", "no-support"}});
-  });
+  } );
 
   // --- NEW in 3aa0c8ed: directory routes ---------------------------------
   svr.Put(R"(/_matrix/client/r0/directory/room/(.+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
             json body;
-            try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+            try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
             const std::string alias = req.matches[1];
             const std::string room_id = body.value("room_id", "");
             if (room_id.empty() || alias.rfind("#", 0) != 0) {
@@ -1718,7 +1730,7 @@ int main(int argc, char** argv) {
             }
             ctx.data->set_alias(alias, room_id);
             ruma::respond(res, nlohmann::json::object());
-          });
+          } );
 
   svr.Delete(R"(/_matrix/client/r0/directory/room/(.+))",
              [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1730,7 +1742,7 @@ int main(int argc, char** argv) {
                }
                ctx.data->remove_alias(alias);
                ruma::respond(res, nlohmann::json::object());
-             });
+             } );
 
   svr.Get(R"(/_matrix/client/r0/directory/list/room/(.+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1739,7 +1751,7 @@ int main(int argc, char** argv) {
                           nlohmann::json{{"visibility",
                                           ctx.data->is_public(room_id) ? "public"
                                                                        : "private"}});
-          });
+          } );
 
   // NEW in 18bf6774: PUT /rooms/<id>/redact/<event_id>/<txn_id>.
   svr.Put(R"(/_matrix/client/r0/rooms/(.+)/redact/([^/]+)/([^/]+))",
@@ -1757,11 +1769,7 @@ int main(int argc, char** argv) {
             const std::string target_event = req.matches[2];
 
             json body;
-            try {
-              body = json::parse(req.body);
-            } catch (...) {
-              body = json::object();
-            }
+            try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
             const std::string reason = body.value("reason", "");
 
             // Append an m.room.redaction event whose `redacts` names the target.
@@ -1781,7 +1789,7 @@ int main(int argc, char** argv) {
             ctx.data->redact_pdu(target_event);
 
             ruma::respond(res, nlohmann::json{{"event_id", event_id}});
-          });
+          } );
 
   // --- NEW in 3f4cb753: key backup store (folded base + remaining) ----------
   // Resolve the backup version from query param or the user's latest.
@@ -1802,11 +1810,11 @@ int main(int argc, char** argv) {
       return;
     }
     json body;
-    try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     json algorithm = body.value("algorithm", json::object());
     std::string version = ctx.data->backup_create(*user, algorithm);
     ruma::respond(res, json{{"version", version}}, 200);
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/room_keys/version", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1829,7 +1837,7 @@ int main(int argc, char** argv) {
       return;
     }
     ruma::respond(res, info.value(), 200);
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/room_keys/version/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1848,7 +1856,7 @@ int main(int argc, char** argv) {
       return;
     }
     ruma::respond(res, info.value(), 200);
-  });
+  } );
 
   svr.Put("/_matrix/client/r0/room_keys/version/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1862,12 +1870,12 @@ int main(int argc, char** argv) {
     }
     std::string version = req.matches[1];
     json body;
-    try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     json algorithm = body.value("algorithm", json::object());
     ctx.data->backup_update(*user, version, algorithm);
     auto info = ctx.data->backup_get(*user, version);
     ruma::respond(res, info.value(), 200);
-  });
+  } );
 
   svr.Delete("/_matrix/client/r0/room_keys/version/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1882,7 +1890,7 @@ int main(int argc, char** argv) {
     std::string version = req.matches[1];
     ctx.data->backup_delete(*user, version);
     ruma::respond(res, json{}, 200);
-  });
+  } );
 
   svr.Put("/_matrix/client/r0/room_keys/keys", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1897,7 +1905,7 @@ int main(int argc, char** argv) {
     auto v = resolve_version(req, *user);
     if (!v) { ruma::respond(res, json{{"errcode","M_NOT_FOUND"},{"error","No backup"}}, 404); return; }
     json body;
-    try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     json rooms = body.value("rooms", json::object());
     for (auto& [room_id, sessions] : rooms.items()) {
       for (auto& [session_id, key_data] : sessions.items()) {
@@ -1906,7 +1914,7 @@ int main(int argc, char** argv) {
     }
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Put("/_matrix/client/r0/room_keys/keys/([^/]+)/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1923,12 +1931,12 @@ int main(int argc, char** argv) {
     std::string room_id = req.matches[1];
     std::string session_id = req.matches[2];
     json body;
-    try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     json key_data = body.value("session_data", json::object());
     ctx.data->backup_add_key(*user, *v, room_id, session_id, key_data);
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Put("/_matrix/client/r0/room_keys/keys/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1944,14 +1952,14 @@ int main(int argc, char** argv) {
     if (!v) { ruma::respond(res, json{{"errcode","M_NOT_FOUND"},{"error","No backup"}}, 404); return; }
     std::string room_id = req.matches[1];
     json body;
-    try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+    try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
     json sessions = body.value("sessions", json::object());
     for (auto& [session_id, key_data] : sessions.items()) {
       ctx.data->backup_add_key(*user, *v, room_id, session_id, key_data);
     }
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/room_keys/keys", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1966,7 +1974,7 @@ int main(int argc, char** argv) {
     auto v = resolve_version(req, *user);
     if (!v) { ruma::respond(res, json{{"errcode","M_NOT_FOUND"},{"error","No backup"}}, 404); return; }
     ruma::respond(res, json{{"rooms", ctx.data->backup_get_keys(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/room_keys/keys/([^/]+)/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -1985,7 +1993,7 @@ int main(int argc, char** argv) {
     auto kd = ctx.data->backup_get_session(*user, *v, room_id, session_id);
     if (!kd) { ruma::respond(res, json{{"errcode","M_NOT_FOUND"},{"error","No key"}}, 404); return; }
     ruma::respond(res, json{{"key_data", *kd}}, 200);
-  });
+  } );
 
   svr.Get("/_matrix/client/r0/room_keys/keys/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -2001,7 +2009,7 @@ int main(int argc, char** argv) {
     if (!v) { ruma::respond(res, json{{"errcode","M_NOT_FOUND"},{"error","No backup"}}, 404); return; }
     std::string room_id = req.matches[1];
     ruma::respond(res, json{{"sessions", ctx.data->backup_get_room(*user, *v, room_id)}}, 200);
-  });
+  } );
 
   svr.Delete("/_matrix/client/r0/room_keys/keys", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -2018,7 +2026,7 @@ int main(int argc, char** argv) {
     ctx.data->backup_delete_all_keys(*user, *v);
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Delete("/_matrix/client/r0/room_keys/keys/([^/]+)/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -2037,7 +2045,7 @@ int main(int argc, char** argv) {
     ctx.data->backup_delete_room_key(*user, *v, room_id, session_id);
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   svr.Delete("/_matrix/client/r0/room_keys/keys/([^/]+)", [&](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
@@ -2055,7 +2063,7 @@ int main(int argc, char** argv) {
     ctx.data->backup_delete_room_keys(*user, *v, room_id);
     ruma::respond(res, json{{"count", ctx.data->backup_count(*user, *v)},
                             {"etag", ctx.data->backup_etag(*user, *v)}}, 200);
-  });
+  } );
 
   // --- NEW in 821c608c: media repository -------------------------------------
 
@@ -2063,7 +2071,7 @@ int main(int argc, char** argv) {
   svr.Get("/_matrix/media/r0/config", [](const httplib::Request&,
                                          httplib::Response& res) {
     ruma::respond(res, nlohmann::json{{"m.upload.size", 20 * 1024 * 1024}});
-  });
+  } );
 
   // POST /_matrix/media/r0/upload?filename=… — body IS the file.
   svr.Post("/_matrix/media/r0/upload", [&ctx](const httplib::Request& req,
@@ -2087,7 +2095,7 @@ int main(int argc, char** argv) {
 
     ctx.data->media_create(mxc, filename, content_type, req.body);
     ruma::respond(res, nlohmann::json{{"content_uri", mxc}});
-  });
+  } );
 
   auto download_handler = [&ctx](const httplib::Request& req,
                                  httplib::Response& res, bool allow_filename,
@@ -2142,14 +2150,14 @@ int main(int argc, char** argv) {
           [&ctx, download_handler](const httplib::Request& req,
                                    httplib::Response& res) {
             download_handler(req, res, true, true);
-          });
+          } );
 
   svr.Get(R"(/_matrix/media/r0/thumbnail/([^/]+)/([^/]+))",
           [&ctx, download_handler](const httplib::Request& req,
                                    httplib::Response& res) {
             // Upstream served the original file as its own thumbnail.
             download_handler(req, res, false, true);
-          });
+          } );
 
   // NEW in 12a8c9ba: federation server-side endpoints (a peer calls these when
   // one of its users joins a room we host). They serve our room's PDUs.
@@ -2158,7 +2166,7 @@ int main(int argc, char** argv) {
   svr.Post(R"(/_matrix/federation/v1/send/([^/]+))",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
              json body;
-             try { body = json::parse(req.body); } catch (...) { body = json::object(); }
+             try { body = nlohmann::json::parse(req.body); } catch (const nlohmann::json::parse_error&) { body = nlohmann::json::object(); }
              if (!body.contains("pdus") || !body["pdus"].is_array()) {
                ruma::respond(res, ruma::json{{"errcode", "M_BAD_JSON"},
                                              {"error", "missing pdus array"}}, 400);
@@ -2170,7 +2178,7 @@ int main(int argc, char** argv) {
                try {
                  pdu = pdu_str.is_string() ? json::parse(pdu_str.get<std::string>())
                                            : pdu_str;
-               } catch (...) { continue; }
+               } catch (const std::exception&) { continue; }
                if (!pdu.contains("room_id")) continue;
                const std::string room_id = pdu["room_id"].get<std::string>();
                if (!ctx.data->room_exists(room_id)) continue;
@@ -2192,7 +2200,7 @@ int main(int argc, char** argv) {
                  ++appended;
              }
              ruma::respond(res, ruma::json{{"pdus", json::object()}}, 200);
-           });
+           } );
 
   // NEW in eedac4f: make_join (federation) — return an unsigned join event
   // template for the remote to sign. The remote will then POST the signed
@@ -2225,7 +2233,7 @@ int main(int argc, char** argv) {
                           ruma::json{{"room_version", "1"},
                                      {"event", std::move(event)}},
                           200);
-          });
+          } );
 
 
   svr.Get(R"(/_matrix/federation/v1/send_join/([^/]+)/([^/]+))",
@@ -2248,7 +2256,7 @@ int main(int argc, char** argv) {
             ruma::respond(res,
                           ruma::json{{"auth_chain", auth_chain}, {"state", state}},
                           200);
-          });
+          } );
 
   svr.Get(R"(/_matrix/federation/v1/state_ids/([^/]+)/([^/]+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -2265,7 +2273,7 @@ int main(int argc, char** argv) {
             for (const auto& id : state_ids) out["pdus_state_ids"].push_back(id);
             out["pdus_prev_ids"] = nlohmann::json::array();
             ruma::respond(res, out, 200);
-          });
+          } );
 
   svr.Get(R"(/_matrix/federation/v1/event/([^/]+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -2274,20 +2282,20 @@ int main(int argc, char** argv) {
               try {
                 ruma::respond(res, nlohmann::json::parse(*t), 200);
                 return;
-              } catch (...) {}
+              } catch (const std::exception&) {}
             }
             ruma::respond(res,
                           ruma::json{{"errcode", "M_NOT_FOUND"},
                                      {"error", "Event not found."}},
                           404);
-          });
+          } );
 
   svr.Get(R"(/_matrix/federation/v1/backfill/([^/]+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
             const std::string room_id = url_decode(req.matches[1]);
             auto pdus = ctx.data->federation_pdus_of_room(room_id);
             ruma::respond(res, ruma::json{{"pdus", pdus}}, 200);
-          });
+          } );
 
   svr.Get(R"(/_matrix/federation/v1/query/directory)",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -2311,14 +2319,14 @@ int main(int argc, char** argv) {
                                        {"error", "alias not found"}},
                             404);
             }
-          });
+          } );
 
   // NEW: OPTIONS catch-all — upstream answers with a plain 404 M_NOT_FOUND.
   svr.Options(R"(.*)", [](const httplib::Request&, httplib::Response& res) {
     ruma::respond(res,
                   ruma::json{{"errcode", "M_NOT_FOUND"}, {"error", "Room not found."}},
                   404);
-  });
+  } );
 
   std::cout << "[info] port: " << port << "\n[info] hostname: "
             << data.hostname() << std::endl;

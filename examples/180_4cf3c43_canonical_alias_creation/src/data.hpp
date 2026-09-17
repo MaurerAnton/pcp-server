@@ -41,6 +41,10 @@ class Data {
   // temporary debug access
   std::vector<std::pair<std::string, std::string>> debug_userid_roomids() const;
   std::vector<std::pair<std::string, std::string>> debug_userid_leftroomids() const;
+  // Test hook (fce2236): store a PDU verbatim, bypassing pdu_append's auth
+  // checks and auth_events rewrite, so fixtures can carry exact auth graphs.
+  void debug_insert_pdu(const std::string& event_id, const std::string& pdu_id,
+                        const nlohmann::json& event);
 
   bool user_exists(const std::string& user_id) const;
   void user_add(const std::string& user_id, const std::string& hash);

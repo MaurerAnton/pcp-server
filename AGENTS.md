@@ -128,15 +128,15 @@ Notes:
 | 174 | b1ae2bb | Fix incoming events | COVERED | 5897 | State-res series |
 | 175 | ebb38cd | Respect logout_devices | DONE | 6047 | Only other devices are removed when omitted/true; explicit false preserves them |
 | 175 | fce2236 | Better auth chain calculation | DONE | 6549 | Recursive get_auth_chain with found-set cycle detection + unit checks; all tests pass. Fixed: versioned-keypair seed bug (empty sigs), dropped deactivate route, bare catches, missing appservice_server.cpp in build |
-| 176 | 55a2ff0 | Longer timeout | HOLLOW | 6471 | Scaffold only; no real implementation |
-| 176 | 890187e | Optional device_id login | HOLLOW | 5897 | Scaffold only; login already generates device_id |
+| 176 | 55a2ff0 | Longer timeout | NO OP | 0 | SQLite WAL pragma N/A (RocksDB); per-request timeout removal N/A (httplib timeouts are the counterpart); warn-on-bad-200 already logged |
+| 176 | 890187e | Optional device_id login | COVERED | 0 | No-op on this base: device_add dedups + token_replace upserts, so re-login with an existing device_id already refreshes its token (verified in code) |
 | 177 | 989a20e | Room version creation | DONE | 6625 | room_version 5/6 honored in m.room.create, else 400 M_UNSUPPORTED_ROOM_VERSION, default 6; CSPRNG random_string; room_invite returns append status; all tests pass |
-| 177 | 762255f | Simplify device creation | HOLLOW | 6471 | Scaffold only |
+| 177 | 762255f | Simplify device creation | COVERED | 0 | Same login path as 890187e (final simplified form); behavior already equivalent, no change needed |
 | 178 | c65bde4 | Forward extremities | HOLLOW | 6471 | Scaffold only; state-res (step 83) has pdu_leaves_replace |
-| 178 | d2f406e | Bad events handling | HOLLOW | 6471 | Scaffold only |
+| 178 | d2f406e | Bad events handling | COVERED | 0 | LRU-cache resizing N/A (no pdu/auth caches in this base); fetch_and_handle_events error paths don't exist here; get_auth_chain already in post-fce2236 form |
 | 179 | 260db9f | Load missing prev events | HOLLOW | 5897 | Scaffold only |
 | 179 | 3a6f264 | Multi eventid leaves | HOLLOW | 6471 | Scaffold only; pdu_leaves_replace exists |
-| 180 | 4cf3c43 | Canonical alias creation | HOLLOW | 6471 | Scaffold only |
+| 180 | 4cf3c43 | Canonical alias creation | DONE | 6670 | m.room.canonical_alias state event emitted when room_alias_name given; absent otherwise; all tests pass |
 | 180 | a897608 | Rollback tokio/rocket | NO OP | 0 | Rust dep rollback |
 | 181 | 096e097 | Smaller cache, better prev | HOLLOW | 6471 | Scaffold only |
 | 181 | a119d85 | Push rule settings | HOLLOW | 6471 | Scaffold only; push rules stubbed (step 8) |
