@@ -255,6 +255,45 @@ both citations are treated as unverified. Static `git status` + full
 | 230 | 0725b69a | UIAA map key cleanup | NO OP | 0 | Byte-key → tuple-key refactor, same behavior |
 | 231 | 720a54b3 | String UserId in UIAA map | NO OP | 0 | Key-type-only change, same behavior |
 | 232 | c4a43846 | Box UserID/DeviceID | NO OP | 0 | Key-type-only change, same behavior |
+| 233 | 349865d3 | Upgrade Ruma | NO OP | 0 | Option-wrap API churn in messages route; port hand-writes types |
+| 234 | cf54185a | Struct literals | NO OP | 0 | Style-only construction syntax |
+| 235 | 84862352 | to_owned string literals | NO OP | 0 | 2+/10- cleanup in uiaa.rs, no behavior |
+| 236 | bcf4ede0 | Rust 1.53 compat | NO OP | 0 | Toolchain compat shim, no behavior |
+| 237 | 1d647a1a | Allow rocksdb again | NO OP | 0 | Backend selection plumbing; base always RocksDB |
+| 238 | a30b588e | Rocksdb as default | NO OP | 0 | Default-backend flip; base always RocksDB |
+| 239 | c9c99746 | Auth-event stack overflow | COVERED | 0 | Ingest fetch rework in server_server; no ingest path in base |
+| 240 | 4b4afea2 | Fix auth event fetching | COVERED | 0 | Same ingest path; no counterpart in base |
+| 241 | 74951cb2 | dbg auth events | COVERED | 0 | dbg!() in ingest auth-event parse; no ingest path in base |
+| 242 | 83a9095c | fix? auth events | COVERED | 0 | Same ingest parse; no counterpart in base |
+| 243 | ee3d2db8 | Ingest improvement | COVERED | 0 | State-fetch loop removal in ingest; no counterpart in base |
+| 244 | b1d9ec3e | Atomic increment | NO OP | 0 | RocksDB write-lock/watcher internals; no watchers in adapter |
+| 245 | 54f4d39e | Fetch event once | COVERED | 0 | Fetch dedup in ingest path; no counterpart in base |
+| 246 | 5bcc1324 | Auth fetch order | COVERED | 0 | Iteration-direction fix in ingest fetch; no counterpart in base |
+| 247 | 68e910bb | Lazy loading | COVERED | 0 | Filters sync state section via per-device sent-tracking; base sync is timeline-only with no state section |
+| 248 | 1bd9fd74 | Sync filters (partial) | COVERED | 0 | Stored filters + state-section support; no filter params or state section in base |
+| 249 | 93d225fd | Faster required state | COVERED | 0 | State-section load optimization; no state section in base |
+| 250 | f285c890 | Efficient incremental sync | COVERED | 0 | Same state-section machinery; no counterpart in base |
+| 251 | c6d88359 | Incremental lazy loading | COVERED | 0 | Same lazy-load tracking; no counterpart in base |
+| 252 | 4f39d36e | Lazy loading docs | COVERED | 0 | Comment-only on the same absent machinery |
+| 253 | fa6d7f7c | Backend selection runtime | NO OP | 0 | Backend-selection plumbing; base always RocksDB |
+| 254 | 71431f33 | memory_usage trait | NO OP | 0 | Engine-trait decl only; no admin-command consumer in base |
+| 255 | ff243870 | database_memory_usage command | COVERED | 0 | Room-command processor command; no in-room admin commands in base |
+| 256 | 68ee1a54 | Rocksdb memory_usage | NO OP | 0 | Engine internals behind the absent command |
+| 257 | 077e9ad4 | Memory usage for caches | NO OP | 0 | RocksDB cache-config internals; same absent consumer |
+| 258 | 0bb7d76d | Rocksdb configuration | NO OP | 0 | RocksDB options tuning; adapter internals |
+| 259 | b96822b6 | DB options for column families | NO OP | 0 | RocksDB options plumbing; adapter internals |
+| 260 | 7f27af03 | Rocksdb for spinning disks | NO OP | 0 | RocksDB tuning flags; adapter internals |
+| 261 | 9e77f761 | Disable direct IO | NO OP | 0 | 4-line RocksDB flag flip; adapter internals |
+| 262 | 44763905 | Higher default pdu capacity | COVERED | 0 | Cache default 100k→1M + doc fix; no PDU cache in this lineage's base |
+| 263 | a336027b | Better memory message | NO OP | 0 | 1+/3- message tweak in rocksdb.rs |
+| 264 | 6fa01aa9 | Remove dbg | NO OP | 0 | dbg! removal in sqlite.rs |
+| 265 | 16f82677 | Fix warnings | NO OP | 0 | Warning fixes across db abstraction files |
+| 266 | f67785ca | Disable CARGO_HOME caching | NO OP | 0 | CI-only |
+| 267 | 80e51986 | Better default cache capacity | NO OP | 0 | Test default 200→10MB; adapter internals |
+| 268 | d434dfb3 | Rocksdb max open files | NO OP | 0 | max_open_files config + options wiring; adapter internals |
+| 270 | 8c90e7ad | Fix warnings refactor | NO OP | 0 | Unused-param/options plumbing cleanup, no behavior |
+| 271 | 03b17433 | Lower pdu cache capacity | COVERED | 0 | Cache default 1M→150k; no PDU cache in this lineage's base |
+| 272 | 53de3509 | Less load lazy loading | COVERED | 0 | Same state-section machinery; no counterpart in base |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
