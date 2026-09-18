@@ -5,15 +5,15 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// This snapshot implements UIAA: assert the initial 401 challenge, then
+// complete the m.login.dummy stage before checking registration and login.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
 // instead of using an in-process client.
 
 #include "crypto.hpp"
+#include "data.hpp"
 #include "routes.hpp"
 #include "ruma_wrapper.hpp"
 
@@ -21,6 +21,7 @@
 
 #include <csignal>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -102,10 +103,22 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -221,6 +234,69 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // ---- NEW in 47216ee: client-IP detection unit checks --------------------
+  // Pure Data helper; run in a forked child that _exit()s (RocksDB on this
+  // machine cannot cleanly close a multi-CF database).
+  {
+    const std::filesystem::path ip_dir =
+        std::filesystem::temp_directory_path() / "conduit-47216ee-ip";
+    std::filesystem::remove_all(ip_dir);
+    const pid_t ip_pid = ::fork();
+    if (ip_pid == 0) {
+      int ip_failures = 0;
+      auto ip_expect = [&](bool condition, const char* what) {
+        std::cout << (condition ? "[PASS] " : "[FAIL] ") << what << std::endl;
+        if (!condition) ++ip_failures;
+      };
+      // NOTE: heap-allocated and intentionally leaked: a scoped Data would
+      // run the multi-CF RocksDB close on scope exit (before _exit below),
+      // which aborts on this machine (ColumnFamilySet last_ref).
+      Data* dbp = nullptr;
+      try {
+        dbp = new Data(Data::load_or_create(ip_dir));
+        Data& db = *dbp;
+        // Default is header mode reading X-Forwarded-For.
+        ip_expect(db.ip_detection() == Data::IpDetection::Header,
+                  "default detection is header mode");
+        ip_expect(db.ip_detection_header() == "X-Forwarded-For",
+                  "default header is X-Forwarded-For");
+        ip_expect(db.client_ip("10.0.0.1", "203.0.113.7") == "203.0.113.7",
+                  "header IP wins over socket peer");
+        ip_expect(db.client_ip("10.0.0.1", "203.0.113.7, 70.41.3.18") ==
+                      "203.0.113.7",
+                  "first entry of a forwarded chain wins");
+        ip_expect(db.client_ip("10.0.0.1", "") == "10.0.0.1",
+                  "missing header falls back to socket peer");
+        ip_expect(db.client_ip("10.0.0.1", "not-an-ip") == "10.0.0.1",
+                  "unparseable header falls back to socket peer");
+        ip_expect(db.client_ip("10.0.0.1", " 203.0.113.7") == "10.0.0.1",
+                  "leading space fails parse (matches upstream, no trim)");
+        ip_expect(db.client_ip("10.0.0.1", "2001:db8::1") == "2001:db8::1",
+                  "IPv6 header value accepted");
+        ip_expect(!db.set_ip_detection_header(""),
+                  "empty header name rejected");
+        db.set_ip_detection_socket();
+        ip_expect(db.ip_detection() == Data::IpDetection::SocketAddress,
+                  "socket mode selectable");
+        ip_expect(db.client_ip("10.0.0.1", "203.0.113.7") == "10.0.0.1",
+                  "socket mode ignores the header");
+        ip_expect(db.set_ip_detection_header("X-Real-IP") &&
+                      db.client_ip("10.0.0.1", "198.51.100.9") ==
+                          "198.51.100.9",
+                  "custom header name selectable");
+      } catch (...) {
+        ++ip_failures;
+      }
+      std::cout << std::flush;
+      ::_exit(ip_failures ? 1 : 0);
+    }
+    int ip_status = 0;
+    ::waitpid(ip_pid, &ip_status, 0);
+    expect(WIFEXITED(ip_status) && WEXITSTATUS(ip_status) == 0,
+           "client-IP detection unit tests pass (47216ee)");
+    std::filesystem::remove_all(ip_dir);
+  }
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 

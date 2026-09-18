@@ -639,10 +639,47 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
+  // NEW in 47216ee: IP detection mode. Mirrors conduit.toml [global]
+  // ip_address_detection ("socket_address" | "header[:Name]", default
+  // header "X-Forwarded-For"). CLI wins over CONDUIT_IP_DETECTION env.
+  std::string ip_detection_arg;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
     if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+    if (arg == "--ip-detection") {
+      if (i + 1 == argc || std::string(argv[i + 1]).rfind("--", 0) == 0) {
+        std::cerr << "--ip-detection requires socket_address, header, or "
+                     "header:<name>\n";
+        return 1;
+      }
+      ip_detection_arg = argv[++i];
+    }
+  }
+  if (ip_detection_arg.empty()) {
+    if (const char* e = ::getenv("CONDUIT_IP_DETECTION")) ip_detection_arg = e;
+  }
+
+  // NEW in 47216ee: validate the mode BEFORE opening the database. The
+  // server holds its Data as a function-local static; returning after
+  // construction would run the multi-CF RocksDB close at exit, which aborts
+  // on this machine and masks the intended exit-1 usage error.
+  bool ip_detection_socket = false;
+  std::string ip_detection_header;
+  if (!ip_detection_arg.empty()) {
+    if (ip_detection_arg == "socket" || ip_detection_arg == "socket_address") {
+      ip_detection_socket = true;
+    } else if (ip_detection_arg == "header") {
+      ip_detection_header = "X-Forwarded-For";
+    } else if (ip_detection_arg.rfind("header:", 0) == 0 ||
+               ip_detection_arg.rfind("header=", 0) == 0) {
+      ip_detection_header = ip_detection_arg.substr(7);
+    }
+    if (!ip_detection_socket && ip_detection_header.empty()) {
+      std::cerr << "Invalid --ip-detection: expected socket_address, header, "
+                   "or header:<name>\n";
+      return 1;
+    }
   }
 
   std::filesystem::path data_dir;
@@ -656,6 +693,12 @@ int main(int argc, char** argv) {
 
   static Data data = Data::load_or_create(data_dir);
   data.set_hostname("localhost");
+  // NEW in 47216ee: apply the pre-validated IP detection mode before serving.
+  if (ip_detection_socket) {
+    data.set_ip_detection_socket();
+  } else if (!ip_detection_header.empty()) {
+    data.set_ip_detection_header(ip_detection_header);
+  }
   // NEW in c3fb1b0: periodic time-based media retention cleanup. The interval is
   // 1/10th of the shortest retention time, clamped to [60s, 24h]; with no
   // retention policies configured the loop is a harmless no-op. (Conduit runs
@@ -700,7 +743,13 @@ int main(int argc, char** argv) {
     if (ctx.rate_limiter) {
       rate_limiting::Restriction r = rate_limiting::classify(req);
       if (r != rate_limiting::Restriction::Unknown) {
-        std::string key = req.remote_addr + "\n";
+        // NEW in 47216ee: bucket by the configured client-IP detection
+        // (X-Forwarded-For header by default) instead of the raw socket peer.
+        std::string key =
+            ctx.data->client_ip(req.remote_addr,
+                                req.get_header_value(
+                                    ctx.data->ip_detection_header())) +
+            "\n";
         if (auto t = extract_token(req)) key += *t;
         else key += "-";
         int64_t retry_ms = 0;

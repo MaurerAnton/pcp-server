@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include <arpa/inet.h>
+
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) return *existing;
@@ -90,6 +92,50 @@ void Data::set_well_known_client(const std::string& v) {
 }
 void Data::set_well_known_server(const std::string& v) {
   well_known_server_override_ = v;
+}
+
+// --- NEW in 47216ee: configurable client-IP detection -------------------------
+void Data::set_ip_detection_socket() {
+  ip_detection_ = IpDetection::SocketAddress;
+}
+
+bool Data::set_ip_detection_header(const std::string& name) {
+  if (name.empty()) return false;
+  ip_detection_ = IpDetection::Header;
+  ip_detection_header_ = name;
+  return true;
+}
+
+Data::IpDetection Data::ip_detection() const { return ip_detection_; }
+
+const std::string& Data::ip_detection_header() const {
+  return ip_detection_header_;
+}
+
+namespace {
+
+// Mirrors Rust's IpAddr::from_str for literals (what upstream's
+// `.and_then(|ip| IpAddr::from_str(ip).ok())` accepts).
+bool is_ip_literal(const std::string& s) {
+  if (s.empty()) return false;
+  struct in_addr v4 {};
+  struct in6_addr v6 {};
+  return ::inet_pton(AF_INET, s.c_str(), &v4) == 1 ||
+         ::inet_pton(AF_INET6, s.c_str(), &v6) == 1;
+}
+
+}  // namespace
+
+std::string Data::client_ip(const std::string& remote_addr,
+                            const std::string& header_value) const {
+  if (ip_detection_ == IpDetection::SocketAddress) return remote_addr;
+  // Upstream: header.split_once(',').map(|(ip, _)| ip).unwrap_or(header) —
+  // first entry, no trimming — then IpAddr::from_str, dropping failures.
+  std::string candidate = header_value;
+  if (const size_t comma = candidate.find(','); comma != std::string::npos)
+    candidate.erase(comma);
+  if (is_ip_literal(candidate)) return candidate;
+  return remote_addr;
 }
 
 std::string Data::well_known_client() const {

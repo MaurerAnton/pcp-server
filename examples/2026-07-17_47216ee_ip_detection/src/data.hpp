@@ -35,6 +35,24 @@ class Data {
   // fall back to the sane Conduit defaults (https://<host> and <host>:443).
   void set_well_known_client(const std::string& v);
   void set_well_known_server(const std::string& v);
+  // NEW in 47216ee: how to determine a client's IP (used for rate limiting).
+  // Mirrors conduit.toml [global] ip_address_detection: SocketAddress uses
+  // the socket peer; Header(name) reads the first entry of the named header
+  // (default "X-Forwarded-For", also upstream's default).
+  enum class IpDetection { SocketAddress, Header };
+  void set_ip_detection_socket();
+  // Returns false (leaving the current setting untouched) for an empty name.
+  bool set_ip_detection_header(const std::string& name);
+  IpDetection ip_detection() const;
+  const std::string& ip_detection_header() const;
+  // NEW in 47216ee: resolve the client IP for a request. `header_value` is
+  // the already-extracted configured header (empty when absent). Mirrors
+  // upstream exactly: first comma-separated entry, no trimming, must parse
+  // as an IP literal. Falls back to the socket peer when detection yields
+  // nothing (upstream propagates None; the rate limiter needs a key, so the
+  // fallback keeps limits enforced rather than keyed on empty).
+  std::string client_ip(const std::string& remote_addr,
+                        const std::string& header_value) const;
   std::string well_known_client() const;
   std::string well_known_server() const;
   /// NEW in b0d9ccdb: raw Ed25519 seed, generated on first boot and persisted
@@ -352,6 +370,10 @@ class Data {
   std::string admin_alias_;  // NEW in 144d548: #admins:<server>
   std::string well_known_client_override_;
   std::string well_known_server_override_;
+  // NEW in 47216ee: IP detection mode (default Header) + header name
+  // (default "X-Forwarded-For", matching upstream's serde default).
+  IpDetection ip_detection_ = IpDetection::Header;
+  std::string ip_detection_header_ = "X-Forwarded-For";
   std::string keypair_;  // raw 32-byte Ed25519 seed
   sled::Db db_storage_;
   database::Database db_;
