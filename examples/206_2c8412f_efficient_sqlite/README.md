@@ -2,19 +2,13 @@
 
 Source: [`timokoesters/conduit@2c8412f`](https://github.com/timokoesters/conduit/commit/2c8412f) (2021-09-13)
 
-## What changed vs step 205
+## Status: NO-OP — SQLite-only, nothing to port
 
-| Rust change | C++ translation |
-|---|---|
-| **More efficient sqlite** | **Translated** — More efficient sqlite |
+Upstream changes two SQLite pragmas (`wal_autocheckpoint 2000 → 0`,
+`wal_checkpoint TRUNCATE → RESTART`) in
+`src/database/abstraction/sqlite.rs` (verified full diff: 2 lines). This
+base stores everything in RocksDB behind the `sled` adapter, so there is
+nothing to translate.
 
-## Implementation details
-
-1. **More efficient sqlite** — More efficient sqlite
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot translates the improvement was
+incorrect: this directory contains no storage-engine tuning code at all.

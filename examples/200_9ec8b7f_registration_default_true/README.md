@@ -2,19 +2,14 @@
 
 Source: [`timokoesters/conduit@9ec8b7f`](https://github.com/timokoesters/conduit/commit/9ec8b7f) (2021-08-31)
 
-## What changed vs step 199
+## Status: NO-OP — config/docs only, nothing to port
 
-| Rust change | C++ translation |
-|---|---|
-| **Registration default true** | **Translated** — Registration default true |
+Upstream touches only deployment docs/example tomls plus one serde default in
+`src/database.rs`. The code hunk contradicts its own title: it changes
+`allow_registration` from `#[serde(default = "true_fn")]` to
+`#[serde(default = "false_fn")]` (verified against both sides of the commit).
+This base has no `allow_registration` gate at all — registration is always
+allowed — so there is no behavior to translate.
 
-## Implementation details
-
-1. **Registration default true** — Set registration default to true
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot "translates" the change was incorrect:
+this directory contains no registration-gate code at all.

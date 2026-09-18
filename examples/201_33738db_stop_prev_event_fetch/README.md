@@ -2,19 +2,12 @@
 
 Source: [`timokoesters/conduit@33738db`](https://github.com/timokoesters/conduit/commit/33738db) (2021-08-31)
 
-## What changed vs step 200
+## Status: COVERED — no port needed
 
-| Rust change | C++ translation |
-|---|---|
-| **Stop prev event fetching on too many failures** | **Translated** — Stop prev events |
+Upstream adds a 5-line error cap (`errors >= 5` break) inside
+`handle_incoming_pdu` in `src/server_server.rs`. This base has no
+`handle_incoming_pdu` and no prev-event fetching machinery, so there is
+nothing to translate.
 
-## Implementation details
-
-1. **Stop prev events** — Stop prev event fetching if too many events fail
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot "translates" the change was incorrect:
+this directory contains no prev-event fetching code at all.

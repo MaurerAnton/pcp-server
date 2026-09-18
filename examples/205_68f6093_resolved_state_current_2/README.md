@@ -2,20 +2,13 @@
 
 Source: [`timokoesters/conduit@68f6093`](https://github.com/timokoesters/conduit/commit/68f6093) (2021-02)
 
-## What changed vs step 204
+## Status: COVERED — no port needed
 
-| Rust change | C++ translation |
-|---|---|
-| Resolved state is set as the current room state on incoming events. Duplicate of step 183 (894b6ef). | **Translated** — Our state-res (step 83) does this. |
+Upstream reworks resolved-state assignment inside the federation ingest
+path (`src/server_server.rs`, 13 insertions / 30 deletions). This base has
+no ingest path; state resolution is covered by the state-res series (step 83
+is final in this lineage).
 
-## Implementation details
-
-- Our state-res (step 83) does this.
-- No external Rust dependencies carried over (Cargo.toml changes are skipped)
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot "does this" via state-res overstated a
+scaffold: this directory contains no state-resolution code beyond the shared
+base.

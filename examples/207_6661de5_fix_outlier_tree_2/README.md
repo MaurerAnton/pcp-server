@@ -2,20 +2,12 @@
 
 Source: [`timokoesters/conduit@6661de5`](https://github.com/timokoesters/conduit/commit/6661de5) (2021-02)
 
-## What changed vs step 206
+## Status: COVERED — no port needed
 
-| Rust change | C++ translation |
-|---|---|
-| Fix and integrate outlier tree, build forks after adding event to DB. Duplicate of step 185 (56b816a). | **Translated** — Our outlier handling is in state-res (step 83). |
+Upstream integrates the outlier tree into federation ingest
+(`src/database/rooms.rs`, `src/server_server.rs`, 262 insertions). This
+base has no outlier store and no ingest path; outlier/state-res handling is
+covered by the state-res series (step 83 is final in this lineage).
 
-## Implementation details
-
-- Our outlier handling is in state-res (step 83).
-- No external Rust dependencies carried over (Cargo.toml changes are skipped)
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot handles outliers via state-res
+overstated a scaffold: this directory contains no outlier code at all.

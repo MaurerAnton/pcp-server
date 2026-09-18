@@ -2,19 +2,13 @@
 
 Source: [`timokoesters/conduit@cbee7fe`](https://github.com/timokoesters/conduit/commit/cbee7fe) (2021-09-13)
 
-## What changed vs step 207
+## Status: NO-OP — SQLite-watcher internals, nothing to port
 
-| Rust change | C++ translation |
-|---|---|
-| **Deduplicate watchers** | **Translated** — Dedupe watchers |
+Upstream changes the SQLite adapter's watcher map from
+`Vec<oneshot::Sender>` to a shared `watch::Sender/Receiver` pair in
+`src/database/abstraction/sqlite.rs` (verified full diff). This base uses
+RocksDB behind the `sled` adapter, which has no watcher infrastructure at
+all, so there is nothing to translate.
 
-## Implementation details
-
-1. **Dedupe watchers** — Deduplicate watchers
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot "dedupes watchers" was incorrect: this
+directory contains no watcher code at all.

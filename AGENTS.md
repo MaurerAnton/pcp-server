@@ -214,6 +214,22 @@ both citations are treated as unverified. Static `git status` + full
 | 203 | 88c6060 | Multi-eventid room leaves | DONE | 5959 | data.cpp:472 leaf-set replace (was single-ID despite old README claim); room_invite UB fixed (2ea9ab8 repair); forked-child unit checks + full suite pass |
 | 202 | 73d8766 | Configurable PDU cache capacity | DONE | 6657 | `examples/202_73d8766_pdu_cache_capacity/src/main.cpp:659–695`, `src/data.cpp:110–123/544–553` mirror `73d876643cf6d94f97dbe2658279c67f89dc130f:src/database.rs` config/default/construction + `src/database/rooms.rs` get_pdu; fresh build, 25 suite checks + 10 CLI checks pass. README records inherited warning/keypair/cache-coherence limitations. |
 | 209 | 6bc8fb2 | Admin check + room-creation config | DONE | 6560 | `examples/209_6bc8fb2_admin_check_room_creation/src/main.cpp:109–122`, `src/data.cpp:44–71` mirror `6bc8fb2:src/client_server/room.rs` gate + `src/database/users.rs` is_admin + `src/database.rs` default-true; fresh build, 15 suite checks + 6 CLI checks pass. README records appservice-exemption scope + no-unwrap deviation. |
+| 200 | 94da569 | Fix incoming events algorithm | COVERED | 0 | Ingest rework (server_server handle_incoming_pdu + rooms); no ingest path in base; state-res step 83 final |
+| 200 | 9ec8b7f | Registration default true | NO OP | 0 | Docs/example-toml only; code hunk flips default true→false (contradicts title); no allow_registration gate in base |
+| 201 | 33738db | Stop prev fetch on failures | COVERED | 0 | 5-line error cap inside handle_incoming_pdu; no ingest path in base |
+| 201 | 7309b2f | Forward extremities WIP | COVERED | 0 | Extremity gathering in ingest (rooms/pdu/server_server); leaf semantics via pdu_leaves_replace; no ingest path |
+| 202 | 835cf80 | Pushers fix | COVERED | 0 | Delimiter halves already in lineage tip (187 data.cpp:954-977 pusher + 390-405 alias 0xff); delivery needs absent sending queue (scoped out in 186); rest is dbg! noise |
+| 203 | 71341ea | No old events in timeline | COVERED | 0 | first_pdu hoist + ts guards inside handle_incoming_pdu; no ingest path in base |
+| 204 | 602edfd | Push rule settings (whitespace) | NO OP (verified) | 0 | Full diff is a whitespace-only reformat of one call in room.rs |
+| 205 | 23c5ec8 | Sync not firing on new events | COVERED | 0 | watch_prefix key change (roomid+0xff → shortroomid); no watch/push sync infra in base (polling sync) |
+| 205 | 68f6093 | Resolved state current | COVERED | 0 | State-res series; step 83 is final in this lineage |
+| 206 | 2c8412f | Efficient sqlite | NO OP | 0 | Two SQLite WAL pragmas; RocksDB base |
+| 206 | 6fd3e1d | Append state + tokio 1.1 | COVERED | 0 | State-res series; Cargo/tokio churn has no C++ counterpart |
+| 207 | 6661de5 | Outlier tree fix | COVERED | 0 | Outlier tree integration; step 83 is final in this lineage |
+| 207 | 910ad7f | No intermediate collections | NO OP (verified) | 0 | Loop-restructure refactor inside ingest fn (34+/37-, no behavior); ingest absent |
+| 208 | cbee7fe | Dedupe watchers | NO OP | 0 | SQLite watcher oneshot→watch refactor; no watchers in RocksDB adapter |
+| 208 | e09be2f | Add incoming then resolve | COVERED | 0 | State-res series; step 83 is final in this lineage |
+| 209 | 64374b4 | Outlier eventId keys | COVERED | 0 | Outlier re-keying across ingest; no outlier store; step 83 final |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*

@@ -2,20 +2,12 @@
 
 Source: [`timokoesters/conduit@602edfd`](https://github.com/timokoesters/conduit/commit/602edfd) (2021-02)
 
-## What changed vs step 203
+## Status: NO-OP (verified) — whitespace-only diff
 
-| Rust change | C++ translation |
-|---|---|
-| Feature: push rule settings (continuation). More push rule settings API. | **Translated** — Continuation of steps 181-182 (push rule settings). |
+The full upstream diff is a single whitespace reformat of one
+`build_and_append_pdu` call in `src/client_server/room.rs` (2 insertions,
+6 deletions, zero behavior change). There is nothing to translate; push-rule
+settings themselves were ported in steps 181–182.
 
-## Implementation details
-
-- Continuation of steps 181-182 (push rule settings).
-- No external Rust dependencies carried over (Cargo.toml changes are skipped)
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim of a "continuation" implemented here was incorrect: this
+directory contains no push-rule code at all.

@@ -2,19 +2,13 @@
 
 Source: [`timokoesters/conduit@71341ea`](https://github.com/timokoesters/conduit/commit/71341ea) (2021-09-03)
 
-## What changed vs step 202
+## Status: COVERED — no port needed
 
-| Rust change | C++ translation |
-|---|---|
-| **Old events don't sneek into timeline** | **Translated** — No old events in timeline |
+Upstream hoists `first_pdu_in_room` and adds `origin_server_ts` guards, all
+inside `handle_incoming_pdu` in `src/server_server.rs` (verified full diff:
+12 insertions, 14 deletions, one file). This base has no
+`handle_incoming_pdu`, no outlier store, and no `first_pdu_in_room`
+consumer, so there is nothing to translate.
 
-## Implementation details
-
-1. **No old events in timeline** — Make sure old events don't sneek into the timeline
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot translates the timeline guard was
+incorrect: this directory contains no timeline-ingest code at all.

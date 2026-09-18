@@ -2,19 +2,13 @@
 
 Source: [`timokoesters/conduit@910ad7f`](https://github.com/timokoesters/conduit/commit/910ad7f) (2021-09-13)
 
-## What changed vs step 206
+## Status: NO-OP (verified) — pure refactor of absent code
 
-| Rust change | C++ translation |
-|---|---|
-| **No intermediate collections** | **Translated** — Cleaner code |
+The full upstream diff restructures loops inside
+`upgrade_outlier_to_timeline_pdu` in `src/server_server.rs` (34 insertions,
+37 deletions, zero behavior change: pre-sized `Vec`s and one combined loop
+instead of iterator chains). The enclosing ingest function does not exist in
+this base, so there is nothing to translate.
 
-## Implementation details
-
-1. **Cleaner code** — Get rid of more unnecessary intermediate collections
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot is "cleaner code" was incorrect: this
+directory contains no corresponding code at all.

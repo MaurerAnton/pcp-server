@@ -2,20 +2,13 @@
 
 Source: [`timokoesters/conduit@94da569`](https://github.com/timokoesters/conduit/commit/94da569) (2021-02)
 
-## What changed vs step 199
+## Status: COVERED — no port needed
 
-| Rust change | C++ translation |
-|---|---|
-| Fixing the incoming events algorithm (review with time). Duplicate of step 174 (b1ae2bb). | **Translated** — Our state-res (step 83) handles incoming events correctly. |
+Upstream reworks the federation ingest path (`src/server_server.rs`
+`handle_incoming_pdu`, 138 insertions, plus `src/database/rooms.rs`). This
+base has no ingest path (`handle_incoming_pdu` does not exist in any
+`src/*.cpp`), so there is nothing to translate. Incoming-event state handling
+is covered by the state-resolution series (step 83 is final in this lineage).
 
-## Implementation details
-
-- Our state-res (step 83) handles incoming events correctly.
-- No external Rust dependencies carried over (Cargo.toml changes are skipped)
-
-## Smoke test
-
-```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
-```
+The prior claim that this snapshot "translates" the fix was incorrect: this
+directory contains no ingest code at all.
