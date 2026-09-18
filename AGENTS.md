@@ -232,6 +232,7 @@ both citations are treated as unverified. Static `git status` + full
 | 209 | 64374b4 | Outlier eventId keys | COVERED | 0 | Outlier re-keying across ingest; no outlier store; step 83 final |
 | 2026-02-12 | d058dab | Ignored server signing keys (config) | DONE | 9602 | `examples/2026-02-12_d058dab_ignored_signing_keys/src/data.cpp` default ESS key + is_key_ignored + validation mirror `d058dab:config/mod.rs` default + `globals/mod.rs` filter closure; build clean, 18 suite + 7 CLI checks pass. README scopes enforcement (no remote key verification in base). |
 | 2026-07-17 | 47216ee | Configurable IP detection (X-Forwarded-For) | DONE | 9639 | `examples/2026-07-17_47216ee_ip_detection/src/data.cpp` client_ip (first-entry/no-trim/inet_pton) + `src/main.cpp` rate-limit key mirror `47216ee:axum.rs` sender_ip + config default; build clean, 21 suite + 9 CLI + 3 behavior checks pass. README records None→socket fallback. |
+| 210 | 636db8cf | Forbid encrypted events when disabled | DONE | 6608 | `examples/210_636db8cf_allow_encryption/src/main.cpp:525–534/1322–1331` message + state gates mirror `636db8cf:message.rs` + `state.rs` (exact 403); default-true flag; fresh build, 15 suite + inherited CLI + 6 encryption checks pass |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
