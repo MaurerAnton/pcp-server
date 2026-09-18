@@ -310,12 +310,14 @@ both citations are treated as unverified. Static `git status` + full
 | 285 | 8ff95a5a | Mention dependencies | NO OP | 0 | Doc only |
 | 286 | cc131125 | Cleanup appservice events | COVERED | 0 | Same as 217/da7b55b3 |
 | 287 | 78502aa6 | Error handling register_appservice | COVERED | 0 | Same as 8f69f02e |
-| 288 | 28d3b348 | Return appservice ID | COVERED | 0 | Same as 8f69f02e |
-| 289 | fa4099b1 | CI containers | NO OP | 0 | CI only |
-| 290 | bfcf2db4 | Mention dependencies | NO OP | 0 | Doc only |
-| 291 | da7b55b3 | Cleanup appservice events | COVERED | 0 | Same as 217 |
-| 292 | 8f69f02e | Error handling register_appservice | COVERED | 0 | Same as 217/da7b55b3 |
-| 293 | e24d75cf | Return appservice ID | COVERED | 0 | Same as 28d3b348 |
+| 288 | 6602f611 | Redact no-error fix | DONE | 7175 | `examples/269_ee8e72f7_server_acls/src/data.cpp:599–626` redact_pdu returns Ok unconditionally mirror `6602f611:rooms.rs`; fresh build, full suite passes |
+| 289 | 7db59c5 | Return successful PDUs in /send | DONE | 7175 | `examples/269_ee8e72f7_server_acls/src/main.cpp:2489–2550` per-PDU result map mirror `7db59c5:server_server.rs`; fresh build, full suite passes |
+| 290 | 28d3b348 | Return appservice ID | COVERED | 0 | Same as 8f69f02e |
+| 291 | fa4099b1 | CI containers | NO OP | 0 | CI only |
+| 292 | bfcf2db4 | Mention dependencies | NO OP | 0 | Doc only |
+| 293 | da7b55b3 | Cleanup appservice events | COVERED | 0 | Same as 217 |
+| 294 | 8f69f02e | Error handling register_appservice | COVERED | 0 | Same as 217/da7b55b3 |
+| 295 | e24d75cf | Return appservice ID | COVERED | 0 | Same as 28d3b348 |
 | 294 | 9478c75f | CI containers | NO OP | 0 | CI only |
 | 295 | e5bac5e4 | Docker fix | NO OP | 0 | Docker only |
 | 296 | c4733676 | Feedback from Ticho | NO OP | 0 | CI only |

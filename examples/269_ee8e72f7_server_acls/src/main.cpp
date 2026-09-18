@@ -2495,25 +2495,30 @@ int main(int argc, char** argv) {
                                              {"error", "missing pdus array"}}, 400);
                return;
              }
-             int appended = 0;
-             // NEW in ee8e72f7: drop PDUs from servers the room ACL bans.
-             // Upstream gates the txn origin per room (acl_check); absent
-             // origin is unattributed and allowed.
+             // NEW in 7db59c5: return per-PDU result map (event_id -> {} for success, error for failure)
+             json results = json::object();
              const std::string txn_origin = body.value("origin", "");
              for (auto& pdu_str : body["pdus"]) {
                json pdu;
                try {
                  pdu = pdu_str.is_string() ? json::parse(pdu_str.get<std::string>())
                                            : pdu_str;
-               } catch (...) { continue; }
-               if (!pdu.contains("room_id")) continue;
+               } catch (...) {
+                 continue;
+               }
+               if (!pdu.contains("room_id")) {
+                 // If no room_id, we can't process this PDU
+                 continue;
+               }
                const std::string room_id = pdu["room_id"].get<std::string>();
-               if (!ctx.data->room_exists(room_id)) continue;
+               if (!ctx.data->room_exists(room_id)) {
+                 continue;
+               }
                if (!txn_origin.empty() &&
                    !ctx.data->server_allowed_by_acl(txn_origin, room_id))
                  continue;
-               nlohmann::json content = pdu.value("content", json::object());
-               nlohmann::json event = {
+               json content = pdu.value("content", json::object());
+               json event = {
                    {"type", pdu.value("type", "")},
                    {"content", std::move(content)},
                    {"event_id", "$thiswillbefilledinlater"},
@@ -2526,10 +2531,16 @@ int main(int argc, char** argv) {
                  event["state_key"] = pdu["state_key"];
                const std::string event_id = crypto::reference_hash(event);
                event["event_id"] = event_id;
-               if (ctx.data->pdu_append(event_id, room_id, std::move(event)))
-                 ++appended;
+               bool ok = ctx.data->pdu_append(event_id, room_id, std::move(event));
+               // NEW in 7db59c5: return per-PDU result
+               if (ok) {
+                 results[event_id] = json::object();  // success: empty object
+               } else {
+                 results[event_id] = json{{"errcode", "M_FORBIDDEN"},
+                                          {"error", "event not authorized"}};
+               }
              }
-             ruma::respond(res, ruma::json{{"pdus", json::object()}}, 200);
+             ruma::respond(res, ruma::json{{"pdus", std::move(results)}}, 200);
            });
 
   // NEW in eedac4f: make_join (federation) — return an unsigned join event
