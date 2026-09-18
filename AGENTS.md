@@ -238,6 +238,8 @@ both citations are treated as unverified. Static `git status` + full
 | 213 | ccf501a4 | Initial /report implementation | DONE | 6719 | `examples/213_ccf501a4_report_endpoint/src/main.cpp:1854–1951` report route mirrors `ccf501a4:report.rs` (exact errors, unsatisfiable score check replicated + flagged, 160-char scalar limit, #admins warn-drop); fresh build, 15 suite + 5 report checks pass |
 | 214 | 1541b93f | Nicer reports, 1000-char limit | DONE | 6759 | `examples/214_1541b93f_report_html/src/main.cpp:1902–1938` limit bump + HTML notice mirror `1541b93f:report.rs` (reason-only escape incl. </br> quirk); fresh build, inherited suites + 5 report checks pass (sync-verified escaped delivery) |
 | 215 | 50f931a2 | Fix report validation, 250 chars | DONE | 6764 | `examples/215_50f931a2_report_validation/src/main.cpp:1891–1945` repaired score range + 250 limit + final matrix.to markup mirror `50f931a2:report.rs`; fresh build, inherited suites + 4 report checks pass |
+| 216 | 86177faa | Fix join panic bug | COVERED | 0 | from_str-as-UserId panic in invite/join templates; no prev_sender construction and no user-id JSON parsing in base |
+| 217 | 109892b4 | TURN server settings | DONE | 6862 | `examples/217_109892b4_turn_server_settings/src/main.cpp:785–806` route + `src/data.hpp:140–149` settings mirror `109892b4:voip.rs` + config defaults; fresh build, inherited suite + 4 TURN checks pass |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
