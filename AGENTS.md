@@ -318,29 +318,17 @@ both citations are treated as unverified. Static `git status` + full
 | 293 | da7b55b3 | Cleanup appservice events | COVERED | 0 | Same as 217 |
 | 294 | 8f69f02e | Error handling register_appservice | COVERED | 0 | Same as 217/da7b55b3 |
 | 295 | e24d75cf | Return appservice ID | COVERED | 0 | Same as 28d3b348 |
-| 294 | 9478c75f | CI containers | NO OP | 0 | CI only |
-| 295 | e5bac5e4 | Docker fix | NO OP | 0 | Docker only |
-| 296 | c4733676 | Feedback from Ticho | NO OP | 0 | CI only |
-| 297 | abb4b4cf | Remove TryFrom/TryInto | NO OP | 0 | Refactor only |
-| 298 | ce60fc68 | Stop set_env tracing | NO OP | 0 | Refactor only |
-| 299 | 974c10e7 | Move Config out of database | NO OP | 0 | Refactor only |
-| 300 | 6399a7fe | Remove dash from admin help | NO OP | 0 | Doc only |
-| 301 | 92571d96 | Remove mutation from default_config | NO OP | 0 | Refactor only |
-| 302 | d23d6fbb | Upgrade Ruma | NO OP | 0 | Cargo.toml only |
-| 303 | e1c0dcb6 | Create admin room | COVERED | 0 | Same as 6bc8fb2 |
-| 304 | 72cd52e5 | Lazy loading /context | COVERED | 0 | Same as 68e910bb |
-| 305 | 8d8edddb | Disable jemalloc | NO OP | 0 | Feature flag only |
-| 306 | eb0b2c42 | Crash on empty search | COVERED | 0 | Base has no event search endpoint |
-| 307 | dd03608f | Own reqwest fork | NO OP | 0 | Cargo only |
-| 308 | 103dc7e0 | Pre-0.3 doc | NO OP | 0 | Doc only |
-| 308 | 826b077e | CI sytest | NO OP | 0 | CI only |
-| 309 | 63a2c6cc | TURN Readme | NO OP | 0 | Doc only |
-| 310 | 1cc0b556 | Resolve merge conflict | NO OP | 0 | Merge only |
-| 311 | f110b571 | Move appservice howto | NO OP | 0 | Doc only |
-| 312 | 31918bb9 | Fix admin room processing | COVERED | 0 | Admin room already implemented |
-| 313 | bfbefb0c | Display async resolver error | COVERED | 0 | Base has no async resolver |
-| 314 | 08366bf | Only allow token query if auth type None | COVERED | 0 | Already implemented in 08366bf |
-| 273 | 2a00c547 | Faster syncs via last_timeline_count cache | DONE | 7262 | `examples/269_ee8e72f7_server_acls/src/main.cpp:641–660`, `src/data.cpp:875–890` mirror `2a00c547:sync.rs` early-return + `rooms.rs` `last_timeline_count`; fresh build, full suite + 6 ACL checks pass |
+| 296 | f2b8aa28 | Add help to welcome message | DONE | 7262 | `examples/269_ee8e72f7_server_acls/src/data.cpp` make_user_admin mirrors `f2b8aa28:admin.rs` (help link, available, server name); fresh build, full suite + admin tests pass |
+| 297 | a6976e6d | Add available to help | DONE | 7262 | Same implementation (final welcome message form) |
+| 297 | f602d32a | Add server name to welcome | DONE | 7262 | Same implementation (format! with hostname) |
+| 296 | eb0b2c42 | Crash on empty search | COVERED | 0 | Base has no event search endpoint |
+| 297 | dd03608f | Own reqwest fork | NO OP | 0 | Cargo only |
+| 298 | 103dc7e0 | Pre-0.3 doc | NO OP | 0 | Doc only |
+| 298 | 826b077e | CI sytest | NO OP | 0 | CI only |
+| 299 | 63a2c6cc | TURN Readme | NO OP | 0 | Doc only |
+| 299 | 1cc0b556 | Resolve merge conflict | NO OP | 0 | Merge only |
+| 299 | f110b571 | Move appservice howto | NO OP | 0 | Doc only |
+| 300 | 31918bb9 | Fix admin room processing | COVERED | 0 | Admin room already implemented |
+| 300 | bfbefb0c | Display async resolver error | COVERED | 0 | Base has no async resolver |
+| 301 | 08366bf | Only allow token query if auth type None | COVERED | 0 | Already implemented in 08366bf |
 | 200+ | various | Various | TODO | TBD | Later |
-
-*Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*

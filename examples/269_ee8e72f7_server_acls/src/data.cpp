@@ -99,6 +99,83 @@ bool Data::is_admin(const std::string& user_id) const {
   return is_joined(user_id, *room_id);
 }
 
+// NEW in f2b8aa28/a6976e6d/f602d32a: make a user admin by creating the
+// admin room, adding them to it, and sending the welcome message with
+// the updated help/server-name text.
+bool Data::make_user_admin(const std::string& user_id) {
+  // Create or get the admin room
+  const std::string alias = "#admins:" + hostname_;
+  std::string room_id;
+  if (const auto existing = id_from_alias(alias)) {
+    room_id = *existing;
+  } else {
+    room_id = "!" + utils::random_string(18) + ":" + hostname_;
+    // Create the admin room
+    if (!room_join(room_id, user_id)) return false;
+    set_alias(alias, room_id);
+  }
+
+  // Ensure the user is in the admin room
+  if (!room_join(room_id, user_id)) return false;
+
+  // Send the welcome message (NEW in f2b8aa28/a6976e6d/f602d32a)
+  // Updated welcome message with help command, "available", and server name
+  std::string help_text = "## Thank you for trying out Conduit!\n\n"
+      "Conduit is currently in Beta. This means you can join and participate "
+      "in most Matrix rooms, but not all features are supported and you might "
+      "run into bugs from time to time.\n\n"
+      "Helpful links:\n"
+      "> Website: https://conduit.rs\n"
+      "> Git and Documentation: https://gitlab.com/famedly/conduit\n"
+      "> Report issues: https://gitlab.com/famedly/conduit/-/issues\n\n"
+      "For a list of available commands, send the following message in this "
+      "room: `@conduit:" + hostname_ + ": --help`\n\n"
+      "Here are some rooms you can join (by typing the command):\n\n"
+      "Conduit room (Ask questions and get notified on updates):\n"
+      "`/join #conduit:fachschaften.org`\n\n"
+      "Conduit lounge (Off-topic, only Conduit users are allowed to join)\n"
+      "`/join #conduit-lounge:conduit.rs`";
+
+  std::string html_text = "<h2>Thank you for trying out Conduit!</h2>\n"
+      "<p>Conduit is currently in Beta. This means you can join and "
+      "participate in most Matrix rooms, but not all features are supported "
+      "and you might run into bugs from time to time.</p>\n"
+      "<p>Helpful links:</p>\n"
+      "<blockquote>\n"
+      "<p>Website: https://conduit.rs<br>"
+      "Git and Documentation: https://gitlab.com/famedly/conduit<br>"
+      "Report issues: https://gitlab.com/famedly/conduit/-/issues</p>\n"
+      "</blockquote>\n"
+      "<p>For a list of available commands, send the following message in "
+      "this room: <code>@conduit:" + hostname_ + ": --help</code></p>\n"
+      "<p>Here are some rooms you can join (by typing the command):</p>\n"
+      "<p>Conduit room (Ask questions and get notified on updates):<br>"
+      "<code>/join #conduit:fachschaften.org</code></p>\n"
+      "<p>Conduit lounge (Off-topic, only Conduit users are allowed to "
+      "join)<br><code>/join #conduit-lounge:conduit.rs</code></p>";
+
+  nlohmann::json content = {
+      {"msgtype", "m.text"},
+      {"body", help_text},
+      {"format", "org.matrix.custom.html"},
+      {"formatted_body", html_text}
+  };
+
+  nlohmann::json event = {
+      {"type", "m.room.message"},
+      {"content", std::move(content)},
+      {"event_id", "$thiswillbefilledinlater"},
+      {"origin_server_ts", utils::millis_since_unix_epoch()},
+      {"room_id", room_id},
+      {"sender", user_id},
+      {"unsigned", nlohmann::json::object()},
+  };
+  const std::string event_id = crypto::reference_hash(event);
+  event["event_id"] = event_id;
+
+  return pdu_append(event_id, room_id, std::move(event));
+}
+
 namespace {
 
 // NEW in ee8e72f7: glob matching for ACL allow/deny entries (ruma wildmatch

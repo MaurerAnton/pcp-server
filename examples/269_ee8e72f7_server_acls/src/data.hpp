@@ -135,6 +135,10 @@ class Data {
   bool allow_room_creation() const;
   void set_allow_room_creation(bool allow);
   bool is_admin(const std::string& user_id) const;
+  /// NEW in f2b8aa28/a6976e6d/f602d32a: make a user admin by creating the
+  /// admin room, adding them to it, and sending the welcome message with
+  /// the updated help/server-name text.
+  bool make_user_admin(const std::string& user_id);
   /// NEW in ee8e72f7: server ACL check (upstream acl_check). True when the
   /// room has no m.room.server_acl state, when it is unparseable (upstream
   /// warns and allows), or when the allow/deny lists admit the server.

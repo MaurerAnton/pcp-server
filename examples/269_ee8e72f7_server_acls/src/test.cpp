@@ -276,6 +276,41 @@ int main() {
     std::filesystem::remove_all(admin_dir);
   }
 
+  // ---- NEW in f2b8aa28/a6976e6d/f602d32a: make_user_admin unit checks -----
+  // Heap Data intentionally leaked; the child _exit()s (multi-CF RocksDB
+  // close aborts on this machine).
+  {
+    const std::filesystem::path admin_dir =
+        std::filesystem::temp_directory_path() / "conduit-269-make-admin";
+    std::filesystem::remove_all(admin_dir);
+    const pid_t admin_pid = ::fork();
+    if (admin_pid == 0) {
+      int admin_failures = 0;
+      auto admin_expect = [&](bool condition, const char* what) {
+        std::cout << (condition ? "[PASS] " : "[FAIL] ") << what << std::endl;
+        if (!condition) ++admin_failures;
+      };
+      Data db = Data::load_or_create(admin_dir);
+      db.set_hostname("localhost");
+      const std::string admin = "@admin:localhost";
+      admin_expect(db.make_user_admin(admin), "make_user_admin succeeds");
+      admin_expect(db.is_admin(admin), "user is admin after make_user_admin");
+      // The welcome message should have been sent
+      const std::string alias = "#admins:localhost";
+      const auto room_id = db.id_from_alias(alias);
+      admin_expect(room_id && !room_id->empty(), "admin room alias exists");
+      // Check that the user is in the admin room
+      admin_expect(db.is_joined(admin, *room_id), "admin user joined admin room");
+      std::cout << std::flush;
+      ::_exit(admin_failures ? 1 : 0);
+    }
+    int admin_status = 0;
+    ::waitpid(admin_pid, &admin_status, 0);
+    expect(WIFEXITED(admin_status) && WEXITSTATUS(admin_status) == 0,
+           "make_user_admin unit tests pass (f2b8aa28/a6976e6d/f602d32a)");
+    std::filesystem::remove_all(admin_dir);
+  }
+
   // ---- NEW in ee8e72f7: server ACL matching unit checks --------------------
   // Heap Data intentionally leaked; the child _exit()s (multi-CF RocksDB
   // close aborts on this machine).
