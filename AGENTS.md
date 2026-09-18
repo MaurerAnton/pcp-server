@@ -236,6 +236,7 @@ both citations are treated as unverified. Static `git status` + full
 | 211 | 484a044b | Drop otk count from sync is_empty | COVERED | 0 | One-line hang-gate change in sync_helper; no long-poll hang and no otk tracking in base |
 | 212 | 55d78b19 | Bump Ruma version | NO OP | 0 | Cargo.toml dep bump only; port hand-writes types |
 | 213 | ccf501a4 | Initial /report implementation | DONE | 6719 | `examples/213_ccf501a4_report_endpoint/src/main.cpp:1854–1951` report route mirrors `ccf501a4:report.rs` (exact errors, unsatisfiable score check replicated + flagged, 160-char scalar limit, #admins warn-drop); fresh build, 15 suite + 5 report checks pass |
+| 214 | 1541b93f | Nicer reports, 1000-char limit | DONE | 6759 | `examples/214_1541b93f_report_html/src/main.cpp:1902–1938` limit bump + HTML notice mirror `1541b93f:report.rs` (reason-only escape incl. </br> quirk); fresh build, inherited suites + 5 report checks pass (sync-verified escaped delivery) |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
