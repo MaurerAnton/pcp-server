@@ -240,6 +240,7 @@ both citations are treated as unverified. Static `git status` + full
 | 215 | 50f931a2 | Fix report validation, 250 chars | DONE | 6764 | `examples/215_50f931a2_report_validation/src/main.cpp:1891–1945` repaired score range + 250 limit + final matrix.to markup mirror `50f931a2:report.rs`; fresh build, inherited suites + 4 report checks pass |
 | 216 | 86177faa | Fix join panic bug | COVERED | 0 | from_str-as-UserId panic in invite/join templates; no prev_sender construction and no user-id JSON parsing in base |
 | 217 | 109892b4 | TURN server settings | DONE | 6862 | `examples/217_109892b4_turn_server_settings/src/main.cpp:785–806` route + `src/data.hpp:140–149` settings mirror `109892b4:voip.rs` + config defaults; fresh build, inherited suite + 4 TURN checks pass |
+| 218 | 9fccbb01 | TURN HMAC authentication | DONE | 6942 | `examples/218_9fccbb01_turn_hmac_auth/src/main.cpp:803–818` + `crypto.cpp` HMAC-SHA1/base64std mirror `9fccbb01:voip.rs` (expiry:user, padded base64); fresh build, inherited suite + 5 TURN checks pass (password matches independent recomputation) |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
