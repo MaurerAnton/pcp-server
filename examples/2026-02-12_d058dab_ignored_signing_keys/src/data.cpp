@@ -92,6 +92,45 @@ void Data::set_well_known_server(const std::string& v) {
   well_known_server_override_ = v;
 }
 
+// --- NEW in d058dab: ignored server signing keys ------------------------------
+// Compromised Element Server Suite (ESS) signing key, also upstream's
+// default_ignored_keys() (GHSA-qwcj-h6m8-vp6q).
+const char* Data::kDefaultIgnoredSigningKey =
+    "l/O9hxMVKB6Lg+3Hqf0FQQZhVESQcMzbPN1Cz2nM3og";
+
+// ruma VerifyKey payloads are standard Base64; accept the padded and common
+// unpadded spellings, reject anything else before it can enter the list.
+bool Data::is_valid_signing_key(const std::string& s) {
+  if (s.empty() || s.size() > 128) return false;
+  for (const char c : s) {
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                    (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=';
+    if (!ok) return false;
+  }
+  return true;
+}
+
+const std::vector<std::string>& Data::ignored_keys() const {
+  return ignored_keys_;
+}
+
+void Data::set_ignored_keys(std::vector<std::string> keys) {
+  ignored_keys_ = std::move(keys);
+}
+
+void Data::clear_ignored_keys() { ignored_keys_.clear(); }
+
+bool Data::add_ignored_key(const std::string& base64_key) {
+  if (!is_valid_signing_key(base64_key)) return false;
+  if (!is_key_ignored(base64_key)) ignored_keys_.push_back(base64_key);
+  return true;
+}
+
+bool Data::is_key_ignored(const std::string& base64_key) const {
+  return std::find(ignored_keys_.begin(), ignored_keys_.end(), base64_key) !=
+         ignored_keys_.end();
+}
+
 std::string Data::well_known_client() const {
   if (!well_known_client_override_.empty()) return well_known_client_override_;
   return "https://" + hostname_;

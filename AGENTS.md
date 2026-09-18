@@ -230,6 +230,7 @@ both citations are treated as unverified. Static `git status` + full
 | 208 | cbee7fe | Dedupe watchers | NO OP | 0 | SQLite watcher oneshot→watch refactor; no watchers in RocksDB adapter |
 | 208 | e09be2f | Add incoming then resolve | COVERED | 0 | State-res series; step 83 is final in this lineage |
 | 209 | 64374b4 | Outlier eventId keys | COVERED | 0 | Outlier re-keying across ingest; no outlier store; step 83 final |
+| 2026-02-12 | d058dab | Ignored server signing keys (config) | DONE | 9602 | `examples/2026-02-12_d058dab_ignored_signing_keys/src/data.cpp` default ESS key + is_key_ignored + validation mirror `d058dab:config/mod.rs` default + `globals/mod.rs` filter closure; build clean, 18 suite + 7 CLI checks pass. README scopes enforcement (no remote key verification in base). |
 | 2026-07-17 | 47216ee | Configurable IP detection (X-Forwarded-For) | DONE | 9639 | `examples/2026-07-17_47216ee_ip_detection/src/data.cpp` client_ip (first-entry/no-trim/inet_pton) + `src/main.cpp` rate-limit key mirror `47216ee:axum.rs` sender_ip + config default; build clean, 21 suite + 9 CLI + 3 behavior checks pass. README records None→socket fallback. |
 | 200+ | various | Various | TODO | TBD | Later |
 

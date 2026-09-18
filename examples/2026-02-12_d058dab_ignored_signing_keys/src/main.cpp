@@ -639,10 +639,33 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
+  // NEW in d058dab: extra ignored server signing keys (repeatable). Appended
+  // to the default compromised-ESS key; --no-ignored-signing-keys clears the
+  // whole list. Values are validated BEFORE the database opens so usage
+  // errors exit 1 instead of aborting in static destruction at exit.
+  std::vector<std::string> extra_ignored_keys;
+  bool clear_ignored_keys = false;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
     if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+    if (arg == "--no-ignored-signing-keys") {
+      clear_ignored_keys = true;
+      continue;
+    }
+    if (arg == "--ignored-signing-key") {
+      if (i + 1 == argc) {
+        std::cerr << "--ignored-signing-key requires a base64 key value\n";
+        return 1;
+      }
+      extra_ignored_keys.push_back(argv[++i]);
+    }
+  }
+  for (const auto& key : extra_ignored_keys) {
+    if (!Data::is_valid_signing_key(key)) {
+      std::cerr << "Invalid --ignored-signing-key: expected base64\n";
+      return 1;
+    }
   }
 
   std::filesystem::path data_dir;
@@ -656,6 +679,9 @@ int main(int argc, char** argv) {
 
   static Data data = Data::load_or_create(data_dir);
   data.set_hostname("localhost");
+  // NEW in d058dab: apply the pre-validated ignored-keys configuration.
+  if (clear_ignored_keys) data.clear_ignored_keys();
+  for (const auto& key : extra_ignored_keys) data.add_ignored_key(key);
   // NEW in c3fb1b0: periodic time-based media retention cleanup. The interval is
   // 1/10th of the shortest retention time, clamped to [60s, 24h]; with no
   // retention policies configured the loop is a harmless no-op. (Conduit runs

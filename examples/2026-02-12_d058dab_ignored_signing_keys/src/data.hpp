@@ -37,6 +37,22 @@ class Data {
   void set_well_known_server(const std::string& v);
   std::string well_known_client() const;
   std::string well_known_server() const;
+  // NEW in d058dab: server signing keys that must never be accepted
+  // (mirrors conduit.toml [global] ignored_keys). Defaults to the compromised
+  // Element Server Suite key; the filter half binds to the key-verification
+  // path once this base verifies remote keys (it currently does not).
+  static const char* kDefaultIgnoredSigningKey;
+  // Base64 shape check shared by startup parsing (pre-Data validation) and
+  // add_ignored_key.
+  static bool is_valid_signing_key(const std::string& base64_key);
+  const std::vector<std::string>& ignored_keys() const;
+  void set_ignored_keys(std::vector<std::string> keys);
+  void clear_ignored_keys();
+  // Appends after base64 validation; false leaves the list untouched.
+  bool add_ignored_key(const std::string& base64_key);
+  // Mirrors upstream's filter_ignored_keys closure
+  // (!ignored_keys.contains(key)).
+  bool is_key_ignored(const std::string& base64_key) const;
   /// NEW in b0d9ccdb: raw Ed25519 seed, generated on first boot and persisted
   /// in the database root (utils::generate_keypair + update_and_fetch).
   const std::string& keypair() const;
@@ -339,6 +355,10 @@ class Data {
 
  private:
   explicit Data(const std::filesystem::path& dir);
+
+  // NEW in d058dab: compromised ESS signing key ignored by default
+  // (GHSA-qwcj-h6m8-vp6q, also upstream's serde default).
+  std::vector<std::string> ignored_keys_{kDefaultIgnoredSigningKey};
 
   std::string hostname_;
   // NEW in 66a14ac: if false, media uploaded while this is false is only

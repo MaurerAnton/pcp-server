@@ -5,15 +5,15 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// This snapshot implements UIAA: assert the initial 401 challenge, then
+// complete the m.login.dummy stage before checking registration and login.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
 // instead of using an in-process client.
 
 #include "crypto.hpp"
+#include "data.hpp"
 #include "routes.hpp"
 #include "ruma_wrapper.hpp"
 
@@ -21,6 +21,7 @@
 
 #include <csignal>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -102,10 +103,22 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -221,6 +234,64 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // ---- NEW in d058dab: ignored signing keys unit checks --------------------
+  // Pure Data list behavior; run in a forked child that _exit()s with its
+  // heap Data intentionally leaked (this machine aborts on multi-CF
+  // RocksDB close).
+  {
+    const std::filesystem::path keys_dir =
+        std::filesystem::temp_directory_path() / "conduit-d058dab-keys";
+    std::filesystem::remove_all(keys_dir);
+    const pid_t keys_pid = ::fork();
+    if (keys_pid == 0) {
+      int keys_failures = 0;
+      auto keys_expect = [&](bool condition, const char* what) {
+        std::cout << (condition ? "[PASS] " : "[FAIL] ") << what << std::endl;
+        if (!condition) ++keys_failures;
+      };
+      try {
+        Data* dbp = new Data(Data::load_or_create(keys_dir));
+        Data& db = *dbp;
+        keys_expect(db.ignored_keys().size() == 1 &&
+                        db.ignored_keys()[0] == Data::kDefaultIgnoredSigningKey,
+                    "default list holds the compromised ESS key");
+        keys_expect(db.is_key_ignored(Data::kDefaultIgnoredSigningKey),
+                    "default ESS key is ignored");
+        keys_expect(!db.is_key_ignored("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef=="),
+                    "unknown key is not ignored");
+        keys_expect(db.add_ignored_key("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef==") &&
+                        db.is_key_ignored("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef=="),
+                    "valid key can be added");
+        keys_expect(db.ignored_keys().size() == 2, "list grows on add");
+        keys_expect(db.add_ignored_key("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef==") &&
+                        db.ignored_keys().size() == 2,
+                    "duplicate add is idempotent");
+        keys_expect(!db.add_ignored_key("") &&
+                    !db.add_ignored_key("not a key!") &&
+                    !db.add_ignored_key(std::string(129, 'A')) &&
+                    db.ignored_keys().size() == 2,
+                    "empty/malformed/oversize keys rejected");
+        db.clear_ignored_keys();
+        keys_expect(db.ignored_keys().empty() &&
+                        !db.is_key_ignored(Data::kDefaultIgnoredSigningKey),
+                    "clear empties the list");
+        db.set_ignored_keys({"QUJD", "REVG"});
+        keys_expect(db.is_key_ignored("QUJD") && db.is_key_ignored("REVG") &&
+                        !db.is_key_ignored(Data::kDefaultIgnoredSigningKey),
+                    "replace sets the exact list");
+      } catch (...) {
+        ++keys_failures;
+      }
+      std::cout << std::flush;
+      ::_exit(keys_failures ? 1 : 0);
+    }
+    int keys_status = 0;
+    ::waitpid(keys_pid, &keys_status, 0);
+    expect(WIFEXITED(keys_status) && WEXITSTATUS(keys_status) == 0,
+           "ignored-keys unit tests pass (d058dab)");
+    std::filesystem::remove_all(keys_dir);
+  }
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 
