@@ -295,6 +295,8 @@ both citations are treated as unverified. Static `git status` + full
 | 270 | 8c90e7ad | Fix warnings refactor | NO OP | 0 | Unused-param/options plumbing cleanup, no behavior |
 | 271 | 03b17433 | Lower pdu cache capacity | COVERED | 0 | Cache default 1M→150k; no PDU cache in this lineage's base |
 | 272 | 53de3509 | Less load lazy loading | COVERED | 0 | Same state-section machinery; no counterpart in base |
+| 273 | d4eb3e32 | Rocksdb zstd unless disabled | NO OP | 0 | Cargo compression-feature wiring; no build-system counterpart |
+| 274 | 8472eff2 | Media download with filename | DONE | 7214 | `examples/274_8472eff2_media_filename/src/main.cpp:2416–2458` filename route mirrors `8472eff2:media.rs` (inline disposition + remote fallback); fresh build, inherited suite + 2 filename checks pass |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
