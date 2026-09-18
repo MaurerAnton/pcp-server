@@ -108,6 +108,17 @@ ruma::MatrixResult<ruma::GetSupportedVersionsResponse> get_supported_versions_ro
 // NEW in abcce95d (+ folded prerequisite createRoom).
 ruma::MatrixResult<ruma::CreateRoomResponse> create_room_route(
     Context* ctx, const ruma::CreateRoomRequest& body) {
+  // NEW in 6bc8fb2: when room creation is disabled, only admins (members of
+  // #admins:<server>) may create rooms. Appservice exemption has no
+  // counterpart here: this base has no appservice createRoom sender.
+  if (!ctx->data->allow_room_creation() && !ctx->data->is_admin(body.user_id)) {
+    return ruma::MatrixResult<ruma::CreateRoomResponse>::err(ruma::Error{
+        .kind = ruma::ErrorKind::Forbidden,
+        .message = "Room creation has been disabled.",
+        .status_code = 403,
+    });
+  }
+
   const std::string room_id = "!" + utils::random_string(18) + ":" + ctx->data->hostname();
   const std::string& creator = body.user_id;
 
@@ -656,10 +667,27 @@ int main(int argc, char** argv) {
 
   int port = static_cast<int>(kListenPort);
   std::string dir_override;
+  bool allow_room_creation = true;  // 6bc8fb2: default true
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--port" && i + 1 < argc) port = std::stoi(argv[++i]);
     if (arg == "--data-dir" && i + 1 < argc) dir_override = argv[++i];
+    if (arg == "--no-allow-room-creation") allow_room_creation = false;
+    if (arg == "--allow-room-creation") {
+      if (i + 1 == argc) {
+        std::cerr << "--allow-room-creation requires true or false\n";
+        return 1;
+      }
+      const std::string value = argv[++i];
+      if (value == "true" || value == "1" || value == "yes")
+        allow_room_creation = true;
+      else if (value == "false" || value == "0" || value == "no")
+        allow_room_creation = false;
+      else {
+        std::cerr << "Invalid --allow-room-creation: expected true or false\n";
+        return 1;
+      }
+    }
   }
 
   std::filesystem::path data_dir;
@@ -674,7 +702,8 @@ int main(int argc, char** argv) {
   // NEW in 6b3934e: configurable cache capacity (default 1GB)
   uint64_t cache_capacity = 1024 * 1024 * 1024;  // default 1GB
 
-  static Data data = Data::load_or_create(data_dir, cache_capacity);
+  static Data data =
+      Data::load_or_create(data_dir, cache_capacity, allow_room_creation);
   data.set_hostname("localhost");
   static Context ctx{&data};
 
@@ -1635,6 +1664,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;

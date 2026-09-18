@@ -31,7 +31,11 @@ using ClosestParent = std::variant<ClosestParentAppend, ClosestParentInsert>;
 
 class Data {
  public:
-  static Data load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity = 1024 * 1024 * 1024);
+  // NEW in 6bc8fb2: allow_room_creation defaults to true (upstream
+  // Config::allow_room_creation serde default true_fn).
+  static Data load_or_create(const std::filesystem::path& dir,
+                             uint64_t cache_capacity = 1024 * 1024 * 1024,
+                             bool allow_room_creation = true);
 
   void set_hostname(const std::string& hostname);
   const std::string& hostname() const;
@@ -122,6 +126,11 @@ class Data {
 
   // --- NEW in b6c0e9bf: access control ----------------------------------------
   bool is_joined(const std::string& user_id, const std::string& room_id) const;
+  /// NEW in 6bc8fb2: room-creation gate + admin check. Admins are members of
+  /// #admins:<server> (upstream users.rs::is_admin via id_from_alias).
+  bool allow_room_creation() const;
+  void set_allow_room_creation(bool allow);
+  bool is_admin(const std::string& user_id) const;
   std::optional<std::string> membership_of(const std::string& room_id,
                                            const std::string& user_id) const;
   void update_membership(const std::string& room_id, const std::string& user_id,
@@ -225,10 +234,15 @@ class Data {
   std::vector<std::string> rooms_invited(const std::string& user_id) const;
 
  private:
-  explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity);
+  explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity,
+                bool allow_room_creation);
+
+  Data(const Data&) = delete;
+  Data& operator=(const Data&) = delete;
 
   std::string hostname_;
   std::string keypair_;  // raw 32-byte Ed25519 seed
   sled::Db db_storage_;
   database::Database db_;
+  bool allow_room_creation_ = true;  // NEW in 6bc8fb2: default true
 };

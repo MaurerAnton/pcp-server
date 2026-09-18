@@ -23,44 +23,51 @@
 #include <cstdio>
 
 // utils::generate_keypair via update_and_fetch("keypair") semantics.
-// NEW in dd749b8: versioned keypair format (1 byte version + 0xff + key)
+// The raw 32-byte Ed25519 seed is the only format every consumer accepts
+// (crypto::Ed25519Key rejects other lengths -> empty signatures); legacy
+// version-prefixed blobs are stripped on load.
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    // Raw seeds are binary: 0xff inside a 32-byte seed is not a delimiter.
+    if (keypair.size() == 32) return keypair;
+    const size_t sep = keypair.find(static_cast<char>(0xff));
+    if (sep != std::string::npos) keypair.erase(0, sep + 1);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
 
-Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity)
-    : db_storage_(sled::Db::open(dir)), db_(database::Database::open(&db_storage_)) {
-  (void)cache_capacity;  // TODO: implement cache capacity configuration for RocksDB
+Data::Data(const std::filesystem::path& dir, uint64_t cache_capacity,
+           bool allow_room_creation)
+    : db_storage_(sled::Db::open(dir)),
+      db_(database::Database::open(&db_storage_)),
+      allow_room_creation_(allow_room_creation) {
+  (void)cache_capacity;  // db_cache_capacity_mb: RocksDB block cache TODO
   hostname_ = db_storage_.get_root("hostname").value_or("localhost");
   keypair_ = load_or_generate_keypair(db_storage_);
 }
 
-Data Data::load_or_create(const std::filesystem::path& dir, uint64_t cache_capacity) {
-  return Data(dir, cache_capacity);
+Data Data::load_or_create(const std::filesystem::path& dir,
+                          uint64_t cache_capacity,
+                          bool allow_room_creation) {
+  return Data(dir, cache_capacity, allow_room_creation);
+}
+
+bool Data::allow_room_creation() const { return allow_room_creation_; }
+
+void Data::set_allow_room_creation(bool allow) { allow_room_creation_ = allow; }
+
+bool Data::is_admin(const std::string& user_id) const {
+  // NEW in 6bc8fb2: admins are members of #admins:<server>. Missing alias or
+  // room means "not an admin" (upstream would panic on unwrap; we return
+  // false instead of crashing the server).
+  const std::string alias = "#admins:" + hostname_;
+  const auto room_id = id_from_alias(alias);
+  if (!room_id || room_id->empty()) return false;
+  return is_joined(user_id, *room_id);
 }
 
 void Data::set_hostname(const std::string& hostname) {
@@ -903,9 +910,10 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   };
   const std::string event_id = crypto::reference_hash(event);
   event["event_id"] = event_id;
-  pdu_append(event_id, room_id, std::move(event));
+  const bool appended = pdu_append(event_id, room_id, std::move(event));
 
-  db_.userid_inviteroomids.add(user_id, room_id);
+  if (appended) db_.userid_inviteroomids.add(user_id, room_id);
+  return appended;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {
