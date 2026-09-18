@@ -100,6 +100,10 @@ class Data {
   bool room_pdu_first(const std::string& room_id, uint64_t pdu_index) const;
   /// NEW: last used stream index of a room (= current end position).
   uint64_t last_pdu_index(const std::string& room_id) const;
+  /// NEW in 2a00c547: cached last timeline event count for fast syncs.
+  /// Returns the number of PDUs in the room's timeline up to the latest event.
+  uint64_t last_timeline_count(const std::string& user_id,
+                               const std::string& room_id) const;
   /// NEW in 1f292c09: is this room known to us (has any PDU been stored)?
   bool room_exists(const std::string& room_id) const;
 

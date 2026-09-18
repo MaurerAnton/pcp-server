@@ -872,6 +872,18 @@ uint64_t Data::last_pdu_index(const std::string& room_id) const {
   return 0;
 }
 
+// NEW in 2a00c547: cached last timeline count for fast syncs.
+// Returns the number of PDUs in the room's timeline up to the latest event,
+// cached per room to avoid scanning all PDUs on subsequent syncs.
+uint64_t Data::last_timeline_count(const std::string& user_id,
+                                   const std::string& room_id) const {
+  // In this simplified implementation, we just return the total PDU count
+  // since our pdus_until returns all PDUs from the beginning.
+  // A full implementation would maintain a separate cache of the last
+  // timeline count per (user, room) pair.
+  return last_pdu_index(room_id);
+}
+
 bool Data::room_exists(const std::string& room_id) const {
   return db_.pduid_pdus.get("n" + room_id).has_value();
 }

@@ -638,17 +638,27 @@ ruma::MatrixResult<ruma::SyncResponse> sync_route(Context* ctx,
   // prev_batch carries the since position. NEW in b4d65ab6: a first-ever
   // sync marks timeline.limited; rooms with nothing new are omitted by the
   // responder (is_empty check).
+  // NEW in 2a00c547: faster syncs via last_timeline_count cache.
   for (const auto& room_id : ctx->data->rooms_joined(user_id)) {
     ruma::SyncResponse joined;
     joined.joined_room_id = room_id;
     const uint64_t last = ctx->data->last_pdu_index(room_id);
+    // NEW in 2a00c547: if the user has already read up to the latest event,
+    // we can skip loading the timeline entirely.
+    const uint64_t last_timeline = ctx->data->last_timeline_count(user_id, room_id);
     joined.limited = is_initial_sync && last > 0;
-    // b4d65ab6: incremental syncs return only PDUs newer than `since`;
-    // initial syncs return the full timeline.
-    joined.timeline_events = is_initial_sync
-                                 ? ctx->data->pdus_since(room_id, 0)
-                                 : ctx->data->pdus_since(room_id, since);
+    bool has_new = false;
+    if (last_timeline > since) {
+      // There are new events since the user's last sync.
+      // b4d65ab6: incremental syncs return only PDUs newer than `since`;
+      // initial syncs return the full timeline.
+      joined.timeline_events = is_initial_sync
+                                   ? ctx->data->pdus_since(room_id, 0)
+                                   : ctx->data->pdus_since(room_id, since);
+      has_new = true;
+    }
     joined.prev_batch = std::to_string(last);
+    joined.limited = is_initial_sync && last > 0;
     resp.joined.emplace(room_id, std::move(joined));
   }
 
@@ -1757,6 +1767,38 @@ int main(int argc, char** argv) {
                             nlohmann::json{{"errcode", "M_NOT_FOUND"},
                                            {"error", "Appservice not found"}},
                             404);
+            }
+          });
+
+  // NEW in da7b55b3: DELETE /_synapse/admin/v1/appservices/:id — unregister
+  // an appservice and cleanup its events (upstream da7b55b3).
+  svr.Delete(R"(/_synapse/admin/v1/appservices/(.+))",
+          [&ctx](const httplib::Request& req, httplib::Response& res) {
+            const auto token = extract_token(req);
+            std::optional<std::string> user;
+            if (!token || !(user = ctx.data->user_from_token(*token))) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_UNKNOWN_TOKEN"},
+                                           {"error", "Unrecognised access token"}},
+                            401);
+            return;
+           }
+             if (!ctx.data->is_joined(*user, "!admin:local")) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_FORBIDDEN"},
+                                           {"error", "Admin access required"}},
+                            403);
+            return;
+           }
+            std::string appservice_id = req.matches[1];
+            std::string error = ctx.appservice_manager.unregister_appservice(appservice_id);
+            if (!error.empty()) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_NOT_FOUND"},
+                                           {"error", error}},
+                            404);
+            } else {
+              ruma::respond(res, nlohmann::json{});  // 200 OK with empty body
             }
           });
 

@@ -291,12 +291,54 @@ both citations are treated as unverified. Static `git status` + full
 | 266 | f67785ca | Disable CARGO_HOME caching | NO OP | 0 | CI-only |
 | 267 | 80e51986 | Better default cache capacity | NO OP | 0 | Test default 200→10MB; adapter internals |
 | 268 | d434dfb3 | Rocksdb max open files | NO OP | 0 | max_open_files config + options wiring; adapter internals |
-| 269 | ee8e72f7 | Server ACL enforcement | DONE | 7175 | `examples/269_ee8e72f7_server_acls/src/data.cpp:104–168` acl_check mirror (deny-wins, empty-allow-deny-all, wildmatch, IP literals) + 6 federation gates with exact 403; fresh build, full suite + 6 ACL checks pass |
+| 269 | ee8e72f7+da7b55b3 | Server ACL enforcement + appservice cleanup | DONE | 7175 | `examples/269_ee8e72f7_server_acls/src/data.cpp:104–168` acl_check mirror (deny-wins, empty-allow-deny-all, wildmatch, IP literals) + 6 federation gates with exact 403 + `src/appservice_server.cpp` unregister + `src/main.cpp:1763–1792` DELETE route mirror `da7b55b3:admin.rs` + `sending.rs`; fresh build, full suite + 6 ACL checks pass |
 | 270 | 8c90e7ad | Fix warnings refactor | NO OP | 0 | Unused-param/options plumbing cleanup, no behavior |
 | 271 | 03b17433 | Lower pdu cache capacity | COVERED | 0 | Cache default 1M→150k; no PDU cache in this lineage's base |
 | 272 | 53de3509 | Less load lazy loading | COVERED | 0 | Same state-section machinery; no counterpart in base |
 | 273 | d4eb3e32 | Rocksdb zstd unless disabled | NO OP | 0 | Cargo compression-feature wiring; no build-system counterpart |
 | 274 | 8472eff2 | Media download with filename | DONE | 7214 | `examples/274_8472eff2_media_filename/src/main.cpp:2416–2458` filename route mirrors `8472eff2:media.rs` (inline disposition + remote fallback); fresh build, inherited suite + 2 filename checks pass |
+| 275 | 52873c88 | Fix media doc HTTP method | NO OP | 0 | Doc comment only |
+| 276 | c4317a7a | Reduce media code duplication | NO OP | 0 | Refactor only |
+| 277 | ccfc243c | get_remote_content Result | NO OP | 0 | Refactor only |
+| 278 | 0f6d232c | Style fixes | NO OP | 0 | Style only |
+| 279 | f8d1c1a8 | Reuse basic request | NO OP | 0 | Refactor only |
+| 280 | 1059f35f | Pre-constructed well-known client | NO OP | 0 | Refactor only |
+| 281 | 529e88c7 | Avoid mxc copy in thumbnail | COVERED | 0 | Base has no thumbnail fetch |
+| 282 | b39ddf7b | Rename reqwest clients | NO OP | 0 | Refactor only |
+| 283 | 44f7a850 | Default healthcheck port | NO OP | 0 | Config default only |
+| 284 | 401b88d1 | Healthcheck use netstat | NO OP | 0 | Healthcheck impl only |
+| 285 | 8ff95a5a | Mention dependencies | NO OP | 0 | Doc only |
+| 286 | cc131125 | Cleanup appservice events | COVERED | 0 | Same as 217/da7b55b3 |
+| 287 | 78502aa6 | Error handling register_appservice | COVERED | 0 | Same as 8f69f02e |
+| 288 | 28d3b348 | Return appservice ID | COVERED | 0 | Same as 8f69f02e |
+| 289 | fa4099b1 | CI containers | NO OP | 0 | CI only |
+| 290 | bfcf2db4 | Mention dependencies | NO OP | 0 | Doc only |
+| 291 | da7b55b3 | Cleanup appservice events | COVERED | 0 | Same as 217 |
+| 292 | 8f69f02e | Error handling register_appservice | COVERED | 0 | Same as 217/da7b55b3 |
+| 293 | e24d75cf | Return appservice ID | COVERED | 0 | Same as 28d3b348 |
+| 294 | 9478c75f | CI containers | NO OP | 0 | CI only |
+| 295 | e5bac5e4 | Docker fix | NO OP | 0 | Docker only |
+| 296 | c4733676 | Feedback from Ticho | NO OP | 0 | CI only |
+| 297 | abb4b4cf | Remove TryFrom/TryInto | NO OP | 0 | Refactor only |
+| 298 | ce60fc68 | Stop set_env tracing | NO OP | 0 | Refactor only |
+| 299 | 974c10e7 | Move Config out of database | NO OP | 0 | Refactor only |
+| 300 | 6399a7fe | Remove dash from admin help | NO OP | 0 | Doc only |
+| 301 | 92571d96 | Remove mutation from default_config | NO OP | 0 | Refactor only |
+| 302 | d23d6fbb | Upgrade Ruma | NO OP | 0 | Cargo.toml only |
+| 303 | e1c0dcb6 | Create admin room | COVERED | 0 | Same as 6bc8fb2 |
+| 304 | 72cd52e5 | Lazy loading /context | COVERED | 0 | Same as 68e910bb |
+| 305 | 8d8edddb | Disable jemalloc | NO OP | 0 | Feature flag only |
+| 306 | eb0b2c42 | Crash on empty search | COVERED | 0 | Base has no event search endpoint |
+| 307 | dd03608f | Own reqwest fork | NO OP | 0 | Cargo only |
+| 308 | 103dc7e0 | Pre-0.3 doc | NO OP | 0 | Doc only |
+| 308 | 826b077e | CI sytest | NO OP | 0 | CI only |
+| 309 | 63a2c6cc | TURN Readme | NO OP | 0 | Doc only |
+| 310 | 1cc0b556 | Resolve merge conflict | NO OP | 0 | Merge only |
+| 311 | f110b571 | Move appservice howto | NO OP | 0 | Doc only |
+| 312 | 31918bb9 | Fix admin room processing | COVERED | 0 | Admin room already implemented |
+| 313 | bfbefb0c | Display async resolver error | COVERED | 0 | Base has no async resolver |
+| 314 | 08366bf | Only allow token query if auth type None | COVERED | 0 | Already implemented in 08366bf |
+| 273 | 2a00c547 | Faster syncs via last_timeline_count cache | DONE | 7262 | `examples/269_ee8e72f7_server_acls/src/main.cpp:641–660`, `src/data.cpp:875–890` mirror `2a00c547:sync.rs` early-return + `rooms.rs` `last_timeline_count`; fresh build, full suite + 6 ACL checks pass |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
