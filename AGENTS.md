@@ -241,6 +241,20 @@ both citations are treated as unverified. Static `git status` + full
 | 216 | 86177faa | Fix join panic bug | COVERED | 0 | from_str-as-UserId panic in invite/join templates; no prev_sender construction and no user-id JSON parsing in base |
 | 217 | 109892b4 | TURN server settings | DONE | 6862 | `examples/217_109892b4_turn_server_settings/src/main.cpp:785–806` route + `src/data.hpp:140–149` settings mirror `109892b4:voip.rs` + config defaults; fresh build, inherited suite + 4 TURN checks pass |
 | 218 | 9fccbb01 | TURN HMAC authentication | DONE | 6942 | `examples/218_9fccbb01_turn_hmac_auth/src/main.cpp:803–818` + `crypto.cpp` HMAC-SHA1/base64std mirror `9fccbb01:voip.rs` (expiry:user, padded base64); fresh build, inherited suite + 5 TURN checks pass (password matches independent recomputation) |
+| 219 | 9bfc7b34 | Fixes for !225 | NO OP | 0 | CI/docker/DEPLOY docs only |
+| 220 | 339a26f5 | Update docker images | NO OP | 0 | Docker-only |
+| 221 | 1fc61632 | Struct init shorthand | NO OP | 0 | 2-line style-only change in voip.rs |
+| 222 | 892a0525 | Upgrade Ruma | NO OP | 0 | Ruma API adaptation (Box<EventId>, to_owned removals); port hand-writes types |
+| 223 | 41fef1da | Remove to_string calls | NO OP | 0 | 2+/8- cleanup in server_server.rs, no behavior |
+| 224 | bffddbd4 | Simplify identifier parsing | NO OP | 0 | Mechanical Box::try_from → parse/try_into swaps, identical errors; port hand-writes types |
+| 225 | f7124550 | Reduce EventId copying | NO OP | 0 | Borrow-vs-clone perf refactor (iter::once/Deref), zero behavior |
+| 226 | 0183d003 | Revert Ruma param rename | NO OP | 0 | Pure req↔body identifier rename revert, zero behavior |
+| 227 | 34d3f74f | Arc EventIds in PDUs | NO OP | 0 | Ruma rev bump + Arc/clone conversions + None-filled new request fields; port hand-writes types |
+| 228 | 3d25d46d | BTreeMap for UIAA requests | NO OP | 0 | UIAA store tree→in-memory map swap, same API behavior |
+| 229 | fe8cfe05 | Migration drops stored passwords | COVERED | 0 | No versioned migrations in base; stored UIAA blobs hold no passwords |
+| 230 | 0725b69a | UIAA map key cleanup | NO OP | 0 | Byte-key → tuple-key refactor, same behavior |
+| 231 | 720a54b3 | String UserId in UIAA map | NO OP | 0 | Key-type-only change, same behavior |
+| 232 | c4a43846 | Box UserID/DeviceID | NO OP | 0 | Key-type-only change, same behavior |
 | 200+ | various | Various | TODO | TBD | Later |
 
 *Table: Lines = total `wc -l src/*.{cpp,hpp}` per example dir (not delta). Regenerate with: `for d in examples/15*; do echo $d $(cat $d/src/*.{cpp,hpp} 2>/dev/null | wc -l); done`. Updated after each step implementation.*
