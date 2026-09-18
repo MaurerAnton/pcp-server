@@ -291,6 +291,7 @@ both citations are treated as unverified. Static `git status` + full
 | 266 | f67785ca | Disable CARGO_HOME caching | NO OP | 0 | CI-only |
 | 267 | 80e51986 | Better default cache capacity | NO OP | 0 | Test default 200→10MB; adapter internals |
 | 268 | d434dfb3 | Rocksdb max open files | NO OP | 0 | max_open_files config + options wiring; adapter internals |
+| 269 | ee8e72f7 | Server ACL enforcement | DONE | 7175 | `examples/269_ee8e72f7_server_acls/src/data.cpp:104–168` acl_check mirror (deny-wins, empty-allow-deny-all, wildmatch, IP literals) + 6 federation gates with exact 403; fresh build, full suite + 6 ACL checks pass |
 | 270 | 8c90e7ad | Fix warnings refactor | NO OP | 0 | Unused-param/options plumbing cleanup, no behavior |
 | 271 | 03b17433 | Lower pdu cache capacity | COVERED | 0 | Cache default 1M→150k; no PDU cache in this lineage's base |
 | 272 | 53de3509 | Less load lazy loading | COVERED | 0 | Same state-section machinery; no counterpart in base |
