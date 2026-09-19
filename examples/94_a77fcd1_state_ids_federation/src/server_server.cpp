@@ -32,7 +32,7 @@ std::optional<std::string> request_well_known(const std::string& destination) {
   client.enable_server_certificate_verification(false);  // sandbox proxy MITM
   auto res = client.Get("/.well-known/matrix/server");
   if (!res) return std::nullopt;
-  
+
   nlohmann::json body;
   try {
     body = nlohmann::json::parse(res->body, nullptr, false);
@@ -41,7 +41,7 @@ std::optional<std::string> request_well_known(const std::string& destination) {
               << ": " << e.what() << "\n";
     return std::nullopt;
   }
-  
+
   if (body.is_discarded() || !body.contains("m.server") ||
       !body["m.server"].is_string()) {
     return std::nullopt;
@@ -53,37 +53,37 @@ std::optional<std::string> request_well_known(const std::string& destination) {
 // Looks up _matrix._tcp.<hostname> SRV record to find the actual target server
 std::optional<std::pair<std::string, uint16_t>> lookup_srv_record(const std::string& hostname) {
   std::string srv_name = "_matrix._tcp." + hostname;
-  
+
   // Use getaddrinfo with SRV record type
   struct addrinfo hints{}, *result = nullptr;
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
   hints.ai_protocol = IPPROTO_TCP;
   hints.ai_flags = 0;
-  
+
   // Try to get SRV records using getaddrinfo (limited support)
   // For proper SRV lookup, we'd need a proper DNS library like trust-dns
   // This is a simplified implementation
   std::string srv_query = srv_name;
-  
+
   // Try to resolve the hostname directly for now
   // A full implementation would query SRV records
   struct addrinfo hints_a{}, *result_a = nullptr;
   hints_a.ai_family = AF_UNSPEC;
   hints_a.ai_socktype = SOCK_STREAM;
   hints_a.ai_protocol = IPPROTO_TCP;
-  
+
   int ret = getaddrinfo(hostname.c_str(), nullptr, &hints_a, &result_a);
   if (ret != 0 || !result_a) {
     return std::nullopt;
   }
-  
+
   // For simplicity, return the first resolved address with default port
   // A full implementation would parse SRV records properly
   char host[NI_MAXHOST] = {0};
   getnameinfo(result_a->ai_addr, result_a->ai_addrlen, host, NI_MAXHOST, nullptr, 0, NI_NUMERICHOST);
   freeaddrinfo(result_a);
-  
+
   return std::make_pair(std::string(host), uint16_t(8448));
 }
 
@@ -123,13 +123,13 @@ std::optional<nlohmann::json> send_request(
   // NEW in dd749b8: fix server keys and destination resolution when server name contains port
   std::string actual_destination = destination;
   std::string host_header;
-  
+
   if (destination.find(':') == std::string::npos) {
     // No port specified, check for well-known delegation and SRV records
     std::string delegated_hostname;
     if (auto well_known = request_well_known(destination)) {
       delegated_hostname = *well_known;
-      
+
       // Try SRV record lookup for the delegated hostname
       if (auto srv = lookup_srv_record(delegated_hostname)) {
         // Use SRV record target and port
@@ -157,12 +157,12 @@ std::optional<nlohmann::json> send_request(
   client.set_connection_timeout(5);
   client.set_read_timeout(30);  // NEW in e08dfd9: 30-second timeout for federation requests
   client.set_write_timeout(30);
-  
+
   httplib::Headers headers{
       {"Authorization", auth},
       {"Content-Type", "application/json"},
   };
-  
+
   // NEW in e08dfd9: Add Host header for virtual hosting when using SRV delegation
   if (!host_header.empty()) {
     headers.emplace("Host", host_header);
@@ -185,13 +185,86 @@ std::optional<nlohmann::json> send_request(
               << ": " << e.what() << "\n";
     return std::nullopt;
   }
-  
+
   if (response_json.is_discarded()) {
     std::cerr << "[error] Invalid JSON response from " << destination << "\n";
     return std::nullopt;
   }
-  
+
   return response_json;
+}
+
+
+// NEW in a77fcd1: /state_ids federation endpoint
+nlohmann::json get_room_state_ids(
+    Data& db,
+    const std::string& event_id
+) {
+    using json = nlohmann::json;
+    json result = json::object();
+
+    // Check if federation is enabled
+    // For now, we'll skip this check
+
+    // Get shortstatehash for the event
+    auto shortstatehash_opt = db.pdu_shortstatehash(event_id);
+    if (!shortstatehash_opt.has_value()) {
+        result["errcode"] = "M_NOT_FOUND";
+        result["error"] = "Pdu state not found.";
+        return result;
+    }
+    uint64_t shortstatehash = shortstatehash_opt.value();
+
+    // Get all state event IDs for this shortstatehash
+    auto pdu_ids = db.state_full_ids(shortstatehash);
+
+    // Collect auth_chain_ids by traversing auth_events
+    std::set<std::string> auth_chain_ids;
+    std::set<std::string> todo;
+    todo.insert(event_id);
+
+    while (!todo.empty()) {
+        auto it = todo.begin();
+        std::string current_event_id = *it;
+        todo.erase(it);
+
+        // Get the PDU
+        auto pdu_json = db.pdu_get(current_event_id);
+        if (pdu_json.has_value()) {
+            try {
+                auto pdu = json::parse(pdu_json.value());
+
+                // Add auth_events to todo
+                if (pdu.contains("auth_events") && pdu["auth_events"].is_array()) {
+                    for (const auto& auth_event : pdu["auth_events"]) {
+                        if (auth_event.is_string()) {
+                            std::string auth_event_id = auth_event.get<std::string>();
+                            if (auth_chain_ids.find(auth_event_id) == auth_chain_ids.end()) {
+                                todo.insert(auth_event_id);
+                            }
+                        }
+                    }
+
+                    // Add to auth_chain_ids
+                    for (const auto& auth_event : pdu["auth_events"]) {
+                        if (auth_event.is_string()) {
+                            auth_chain_ids.insert(auth_event.get<std::string>());
+                        }
+                    }
+                }
+            } catch (...) {
+                // Ignore parse errors
+            }
+        }
+    }
+
+    // Convert auth_chain_ids to vector
+    std::vector<std::string> auth_chain_vec(auth_chain_ids.begin(), auth_chain_ids.end());
+
+    result["auth_chain_ids"] = auth_chain_vec;
+    result["pdu_ids"] = pdu_ids;
+
+    return result;
 }
 
 }  // namespace federation

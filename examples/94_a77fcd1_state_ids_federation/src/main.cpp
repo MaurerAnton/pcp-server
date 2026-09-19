@@ -1434,6 +1434,27 @@ int main(int argc, char** argv) {
              }
              ruma::respond(res, get_public_rooms_filtered_route(&ctx, body));
            });
+  // Federation endpoint: GET /_matrix/federation/v1/state_ids/<event_id> (Conduit a77fcd1)
+  svr.Get(R"(/_matrix/federation/v1/state_ids/(.+))",
+           [&ctx](const httplib::Request& req, httplib::Response& res) {
+             const auto token = extract_token(req);
+             std::optional<std::string> user;
+             if (!token || !(user = ctx.data->user_from_token(*token))) {
+               ruma::respond(res,
+                             ruma::json{{"errcode", "M_UNKNOWN_TOKEN"},
+                                        {"error", "Unrecognised access token"}},
+                             401);
+               return;
+             }
+             std::string event_id = req.matches[1];
+             nlohmann::json result = federation::get_room_state_ids(*ctx.data, event_id);
+             if (result.contains("errcode")) {
+               ruma::respond(res, result, 404);
+             } else {
+               ruma::respond(res, result);
+             }
+           });
+
 
   svr.Put(R"(/_matrix/client/r0/rooms/(.+)/send/(.+)/(.+))",
           [&ctx](const httplib::Request& req, httplib::Response& res) {
@@ -1635,6 +1656,7 @@ int main(int argc, char** argv) {
           });
 
   // NEW in b8193984: POST /account/deactivate — UIAA, leave/reject rooms,
+  svr.Post("/_matrix/client/r0/account/deactivate",
            [&ctx](const httplib::Request& req, httplib::Response& res) {
     const auto token = extract_token(req);
     std::optional<std::string> user;
@@ -2097,7 +2119,7 @@ int main(int argc, char** argv) {
     const std::string server_name = req.matches[1].str();
     const std::string media_id = req.matches[2].str();
     const std::string mxc = "mxc://" + server_name + "/" + media_id;
-    
+
     auto media = ctx.data->media_get(mxc);
     if (!media) {
       // If allow_remote is true, try to fetch from the remote server

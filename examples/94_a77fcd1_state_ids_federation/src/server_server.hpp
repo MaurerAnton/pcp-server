@@ -23,6 +23,9 @@ std::optional<nlohmann::json> send_request(
 // delegation hint. Returns nullopt on any network/parse/format error.
 std::optional<std::string> request_well_known(const std::string& destination);
 
+// NEW in a77fcd1: /state_ids federation endpoint
+nlohmann::json get_room_state_ids(Data& db, const std::string& event_id);
+
 
 
 }  // namespace federation

@@ -5,9 +5,8 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// This snapshot implements UIAA: assert the initial 401 challenge, then
+// complete the m.login.dummy stage before checking registration and login.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
@@ -102,10 +101,22 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -212,6 +223,33 @@ int main() {
         }
     }
     expect(pdu_ok, "event signature verifies against published key");
+  }
+
+  // ---- NEW in a77fcd1: /state_ids route shape --------------------------------
+  // The short-ID backing trees are not populated yet (no writers), so any
+  // event resolves to the well-formed M_NOT_FOUND below — this guards the
+  // route wiring, not the lookup itself.
+  {
+    std::string some_event;
+    auto sync_again = client.Get(
+        "/_matrix/client/r0/sync", {{"Authorization", "Bearer " + access_token}});
+    if (sync_again && sync_again->status == 200) {
+      auto body = nlohmann::json::parse(sync_again->body, nullptr, false);
+      for (auto& [rid, room] : body["rooms"]["join"].items())
+        for (auto& ev : room["timeline"]["events"])
+          if (ev.contains("event_id")) {
+            some_event = ev.value("event_id", "");
+            break;
+          }
+    }
+    expect(!some_event.empty(), "sync yields an event to query state_ids");
+    if (!some_event.empty()) {
+      auto state_ids = client.Get("/_matrix/federation/v1/state_ids/" + some_event,
+                                  {{"Authorization", "Bearer " + access_token}});
+      bool shaped = state_ids && state_ids->status == 404 &&
+                    state_ids->body.find("M_NOT_FOUND") != std::string::npos;
+      expect(shaped, "state_ids returns well-formed M_NOT_FOUND");
+    }
   }
 
   // ---- login_after_register_incorrect_password ------------------------------

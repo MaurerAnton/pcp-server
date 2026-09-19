@@ -27,27 +27,13 @@
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    // Raw seeds are binary: 0xff inside a 32-byte seed is not a delimiter.
+    if (keypair.size() == 32) return keypair;
+    const size_t sep = keypair.find(static_cast<char>(0xff));
+    if (sep != std::string::npos) keypair.erase(0, sep + 1);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
@@ -522,8 +508,12 @@ std::vector<std::string> Data::pdu_leaves_replace(const std::string& room_id,
 bool Data::pdu_append(const std::string& event_id, const std::string& room_id,
                       nlohmann::json event, uint64_t count,
                       const std::string& pdu_id_in) {
-  const std::vector<std::string> prev_events =
+  std::vector<std::string> prev_events =
       pdu_leaves_replace(room_id, event_id);
+  // NEW in a77fcd1: limit prev_events to 20
+  if (prev_events.size() > 20) {
+    prev_events.resize(20);
+  }
 
   // --- NEW in b6c0e9bf: state-event access control ---------------------------
   const std::string sender = event.value("sender", "");
@@ -903,9 +893,10 @@ bool Data::room_invite(const std::string& sender, const std::string& room_id,
   };
   const std::string event_id = crypto::reference_hash(event);
   event["event_id"] = event_id;
-  pdu_append(event_id, room_id, std::move(event));
+  const bool appended = pdu_append(event_id, room_id, std::move(event));
 
-  db_.userid_inviteroomids.add(user_id, room_id);
+  if (appended) db_.userid_inviteroomids.add(user_id, room_id);
+  return appended;
 }
 
 std::vector<std::string> Data::rooms_invited(const std::string& user_id) const {
@@ -1070,7 +1061,7 @@ std::optional<std::variant<ClosestParentAppend, ClosestParentInsert>> Data::get_
     try {
       auto pdu_json = nlohmann::json::parse(last.second);
       std::string last_event_id = pdu_json.value("event_id", "");
-      
+
       if (std::find(incoming_prev_ids.begin(), incoming_prev_ids.end(), last_event_id) != incoming_prev_ids.end()) {
         return ClosestParentAppend{};
       }
@@ -1109,4 +1100,50 @@ uint64_t Data::pdu_count(const std::string& pdu_id) const {
   // For now, return 0 as placeholder
   // In a real implementation, we'd track the count in a separate tree
   return 0;
+}
+
+// NEW in a77fcd1: state_ids federation endpoint
+std::optional<uint64_t> Data::pdu_shortstatehash(const std::string& event_id) const {
+  // Get the shortstatehash from the event's state hash
+  auto pdu_id = get_pdu_id(event_id);
+  if (!pdu_id) return std::nullopt;
+
+  // Look up the state hash for this pdu
+  // The state hash is stored in pduid_statehash tree
+  auto state_hash = db_.pduid_statehash.get(*pdu_id);
+  if (!state_hash) return std::nullopt;
+
+  // Convert state_hash to shortstatehash
+  auto shortstatehash = db_.statehash_shortstatehash.get(state_hash.value());
+  if (!shortstatehash) return std::nullopt;
+
+  // Convert bytes to uint64_t
+  if (shortstatehash.value().size() != 8) return std::nullopt;
+  uint64_t result = 0;
+  for (size_t i = 0; i < 8; ++i) {
+    result = (result << 8) | static_cast<uint8_t>(shortstatehash.value()[i]);
+  }
+  return result;
+}
+
+std::vector<std::string> Data::state_full_ids(uint64_t shortstatehash) const {
+  std::vector<std::string> result;
+  // Convert shortstatehash to big-endian bytes
+  std::array<uint8_t, 8> bytes;
+  for (int i = 7; i >= 0; --i) {
+    bytes[i] = static_cast<uint8_t>(shortstatehash & 0xFF);
+    shortstatehash >>= 8;
+  }
+  std::string key(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+
+  // Scan stateid_shorteventid for all short event IDs with this shortstatehash prefix
+  for (const auto& [shorteventid_bytes, value] : db_.stateid_shorteventid.scan_prefix(key)) {
+    // Convert shorteventid bytes to event_id
+    auto event_id_opt = db_.shorteventid_eventid.get(shorteventid_bytes);
+    if (event_id_opt) {
+      result.push_back(event_id_opt.value());
+    }
+  }
+
+  return result;
 }

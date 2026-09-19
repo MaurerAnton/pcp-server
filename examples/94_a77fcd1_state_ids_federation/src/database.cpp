@@ -45,14 +45,25 @@ void MultiValue::add(const std::string& id, const std::string& value) {
 
 Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
                    sled::Tree pp, MultiValue rl, sled::Tree ep,
+                   sled::Tree ps,
                    sled::Tree rs, MultiValue ru, MultiValue ur,
                    MultiValue ui, sled::Tree dn, MultiValue ul,
                    sled::Tree mf, sled::Tree ua,
                    sled::Tree ar, sled::Tree aa, sled::Tree pr,
-                    sled::Tree rs2,
-                    sled::Tree ro,
-                    sled::Tree ti,
-                    sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl)
+                   sled::Tree rs2,
+                   sled::Tree ro,
+                   sled::Tree ti,
+                   sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl,
+                   // NEW in 100307c: Short ID system
+                   sled::Tree ssh, sled::Tree es, sled::Tree se,
+                   sled::Tree sk, sled::Tree sr, sled::Tree ss,
+                   sled::Tree ss2, sled::Tree rs3,
+                   // NEW in 6da4022: forward extremities and signing keys
+                   sled::Tree fe, sled::Tree sk2,
+                   // NEW in 44425a9: stateid_eventid
+                   sled::Tree se2,
+                   // NEW in 100307c: stateid_shorteventid
+                   sled::Tree sse)
      : userid_password(std::move(up)),
       userid_deviceids(std::move(ud)),
       userdeviceid_token(std::move(ut)),
@@ -60,6 +71,7 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
       pduid_pdus(std::move(pp)),
       roomid_pduleaves(std::move(rl)),
       eventid_pduid(std::move(ep)),
+      pduid_statehash(std::move(ps)),
       roomstateid_pdu(std::move(rs)),
       roomid_userids(std::move(ru)),
       userid_roomids(std::move(ur)),
@@ -77,7 +89,23 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
       backupid_algorithm(std::move(ba)),
       backupid_etag(std::move(be)),
       backupkeyid_backup(std::move(bb)),
-      backup_latest(std::move(bl)) {}
+      backup_latest(std::move(bl)),
+      // NEW in 100307c: Short ID system
+      statehash_shortstatehash(std::move(ssh)),
+      eventid_shorteventid(std::move(es)),
+      shorteventid_eventid(std::move(se)),
+      statekey_shortstatekey(std::move(sk)),
+      statehash_shortstatehash_rev(std::move(sr)),
+      shorteventid_shortstatehash(std::move(ss)),
+      shortstatehash_shorteventid(std::move(ss2)),
+      roomid_shortstatehash(std::move(rs3)),
+      // NEW in 6da4022: forward extremities and signing keys
+      roomid_forward_extremities(std::move(fe)),
+      servertimeout_signingkey(std::move(sk2)),
+      // NEW in 44425a9: stateid_eventid
+      stateid_eventid(std::move(se2)),
+      // NEW in 100307c: stateid_shorteventid
+      stateid_shorteventid(std::move(sse)) {}
 
 Database Database::open(sled::Db* db) {
   return Database(db->open_tree("userid_password"),
@@ -87,6 +115,7 @@ Database Database::open(sled::Db* db) {
                   db->open_tree("pduid_pdus"),
                   MultiValue(db->open_tree("roomid_pduleaves")),
                   db->open_tree("eventid_pduid"),
+                  db->open_tree("pduid_statehash"),
                   db->open_tree("roomstateid_pdu"),
                   MultiValue(db->open_tree("roomid_userids")),
                   MultiValue(db->open_tree("userid_roomids")),
@@ -104,7 +133,23 @@ Database Database::open(sled::Db* db) {
                   db->open_tree("backupid_algorithm"),
                   db->open_tree("backupid_etag"),
                   db->open_tree("backupkeyid_backup"),
-                  db->open_tree("backup_latest"));
+                  db->open_tree("backup_latest"),
+                  // NEW in 100307c: Short ID system
+                  db->open_tree("statehash_shortstatehash"),
+                  db->open_tree("eventid_shorteventid"),
+                  db->open_tree("shorteventid_eventid"),
+                  db->open_tree("statekey_shortstatekey"),
+                  db->open_tree("statehash_shortstatehash_rev"),
+                  db->open_tree("shorteventid_shortstatehash"),
+                  db->open_tree("shortstatehash_shorteventid"),
+                  db->open_tree("roomid_shortstatehash"),
+                  // NEW in 100307c: stateid_shorteventid
+                  db->open_tree("stateid_shorteventid"),
+                  // NEW in 6da4022: forward extremities and signing keys
+                  db->open_tree("roomid_forward_extremities"),
+                  db->open_tree("servertimeout_signingkey"),
+                  // NEW in 44425a9: stateid_eventid
+                  db->open_tree("stateid_eventid"));
 }
 
 }  // namespace database

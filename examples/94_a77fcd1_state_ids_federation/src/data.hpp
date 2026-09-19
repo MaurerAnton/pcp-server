@@ -224,6 +224,30 @@ class Data {
                    const std::string& user_id);
   std::vector<std::string> rooms_invited(const std::string& user_id) const;
 
+  // --- NEW in 6da4022: signing keys -------------------------------------------
+  struct VerifyKey {
+      std::string key;  // base64 encoded
+  };
+  struct ServerSigningKeys {
+      std::map<std::string, VerifyKey> verify_keys;
+  };
+  /// Get signing keys for a server (cached or fetched)
+  std::map<std::string, std::string> get_signing_keys(const std::string& server_name) const;
+  /// Add signing keys for a server to cache
+  void add_signing_key(const std::string& server_name, const ServerSigningKeys& keys);
+
+  // --- NEW in 6da4022: forward extremities ------------------------------------
+  /// Get forward extremities for a room
+  std::vector<std::string> get_forward_extremities(const std::string& room_id) const;
+  /// Set forward extremities for a room
+  void set_forward_extremities(const std::string& room_id, const std::vector<std::string>& extremities);
+
+  // --- NEW in a77fcd1: state_ids federation endpoint -------------------------
+  /// Get shortstatehash for an event ID
+  std::optional<uint64_t> pdu_shortstatehash(const std::string& event_id) const;
+  /// Get all state event IDs for a shortstatehash
+  std::vector<std::string> state_full_ids(uint64_t shortstatehash) const;
+
  private:
   explicit Data(const std::filesystem::path& dir, uint64_t cache_capacity);
 
