@@ -20,7 +20,7 @@ This is a **major database schema refactor** that introduces a short ID system:
    - State keys → short state keys (`statekey_shortstatekey`)
    - State hashes → short state hashes (`statehash_shortstatehash`)
 
-2. **New database trees**:
+2. **New database trees** (9 new trees):
    - `roomid_shortstatehash` — room_id → short state hash
    - `statehash_shortstatehash` — state hash → short state hash
    - `statekey_shortstatekey` — (event_type, state_key) → short state key
@@ -40,12 +40,27 @@ This is a **major database schema refactor** that introduces a short ID system:
 4. **Sync improvements** in sync.rs
 
 **Status:** Major refactor required — our C++ implementation would need:
-- New database trees for short ID mappings
-- Complete rewrite of state resolution logic
+- 9 new database trees for short ID mappings
+- Complete rewrite of state resolution logic using short IDs
 - Changes to pdu_append, state resolution, sync
 - Counter-based short ID generation
 
 This is a **major infrastructure change** that would require significant refactoring.
+
+## Verification (2026-09-19)
+
+Fresh configure + `-j1` build (RAM-gated, no pre-existing build dir) with
+zero errors, then the full harness with port 18099 confirmed free.
+
+- `./build/tests`: **8 PASS checks, ALL TESTS PASSED** (registration UIAA,
+  login, sync + key-document/event signature verification).
+- Repairs applied: raw 32-byte Ed25519 seed loader, 401 +
+  `m.login.dummy` register flow, restored `svr.Post` for account
+  deactivation (orphaned lambda), `room_invite` append-status return,
+  `appservice_server.cpp` in `conduit_core`.
+- The short-ID trees are opened but unwired (no consumers yet); the
+  `state_res` stub files are not part of the build.
+- Logs: `/tmp/opencode/93-{configure,build,tests}.log`.
 
 ## Smoke test
 

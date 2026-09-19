@@ -80,6 +80,7 @@ both citations are treated as unverified. Static `git status` + full
 | Step | Commit | Description | Status | Lines (src) | Notes |
 |------|--------|-------------|--------|-------------|-------|
 | 1-106 | various | Core Matrix implementation | DONE | varies | Real implementations |
+| 93 | 100307c | Optimize state storage (short IDs) | DONE | — | `examples/93_100307c_optimize_state_storage`: short-ID trees opened (unwired); fresh build, 8 suite checks pass. Repaired keypair-seed, UIAA test, deactivate route, room_invite return, appservice link |
 | 92 | 44425a9 | Federation/pusher fixes | DONE | — | `examples/92_44425a9_federation_pusher_fixes`: sender rename, dbg removal, stateid_eventid tree, users-iter push logic (`src/database.hpp:91`); fresh build, 8 suite checks pass. Repaired keypair-seed + UIAA test; state_res.cpp compiled but unreferenced |
 | 14 | b02c5689 | To-device messaging remediation | DONE | — | `examples/14_821c608c_media`: PUT /sendToDevice + outbox tree + sync to_device section + device_from_token; fresh build, 6 suite + 5 to-device checks pass (deliver-once, star fan-out). Zero sendToDevice coverage existed in any dir before |
 | 120 | 989d843c | Forbidden PDU context | DONE | ~1500 | Real |

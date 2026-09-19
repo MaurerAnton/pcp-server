@@ -64,6 +64,24 @@ sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
     Media media;                     // NEW in 821c608c: media repository
   Uiaa uiaa;                       // NEW in c85d363d: UIAA sessions
 
+  // NEW in 100307c: Short ID system for state storage optimization
+  // State hashes -> short state hashes (u64)
+  sled::Tree statehash_shortstatehash;
+  // Event IDs -> short event IDs
+  sled::Tree eventid_shorteventid;
+  // Short event IDs -> Event IDs
+  sled::Tree shorteventid_eventid;
+  // State keys -> short state keys (u64)
+  sled::Tree statekey_shortstatekey;
+  // State hashes -> short state hashes (reverse mapping)
+  sled::Tree statehash_shortstatehash_rev;
+  // Short event IDs -> short state hashes
+  sled::Tree shorteventid_shortstatehash;
+  // Short state hashes -> short event IDs
+  sled::Tree shortstatehash_shorteventid;
+  // Room ID -> short state hash
+  sled::Tree roomid_shortstatehash;
+
  private:
   Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
            sled::Tree pp, MultiValue rl, sled::Tree ep,
@@ -74,7 +92,11 @@ sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
            sled::Tree rs2,
            sled::Tree ro,
            sled::Tree ti,
-           sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl);
+           sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl,
+           // NEW in 100307c: Short ID system
+           sled::Tree ssh, sled::Tree es, sled::Tree se,
+           sled::Tree sk, sled::Tree sr, sled::Tree ss,
+           sled::Tree ss2, sled::Tree rs3);
 };
 
 }  // namespace database
