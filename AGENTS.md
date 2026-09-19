@@ -160,7 +160,7 @@ both citations are treated as unverified. Static `git status` + full
 | 173 | 96dc6be | Auth events step 6 | COVERED | 5897 | State-res series |
 | 174 | 41ec7cf | Batch inserts stateids | NO OP | 6471 | SQLite only |
 | 174 | b1ae2bb | Fix incoming events | COVERED | 5897 | State-res series |
-| 175 | ebb38cd | Respect logout_devices | DONE | 6047 | Only other devices are removed when omitted/true; explicit false preserves them |
+| 175 | ebb38cd | Respect logout_devices | DONE | 6047 | `examples/175_ebb38cd_logout_devices_param/src/main.cpp:606–617/661` param parse (default true, non-bool 400) mirrors `ebb38cd`; fresh build, full suite incl. omitted/false/true/invalid proofs pass |
 | 175 | fce2236 | Better auth chain calculation | DONE | 6549 | Recursive get_auth_chain with found-set cycle detection + unit checks; all tests pass. Fixed: versioned-keypair seed bug (empty sigs), dropped deactivate route, bare catches, missing appservice_server.cpp in build |
 | 176 | 55a2ff0 | Longer timeout | NO OP | 0 | SQLite WAL pragma N/A (RocksDB); per-request timeout removal N/A (httplib timeouts are the counterpart); warn-on-bad-200 already logged |
 | 176 | 890187e | Optional device_id login | COVERED | 0 | No-op on this base: device_add dedups + token_replace upserts, so re-login with an existing device_id already refreshes its token (verified in code) |

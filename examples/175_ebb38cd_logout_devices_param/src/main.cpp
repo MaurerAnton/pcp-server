@@ -578,7 +578,7 @@ int main(int argc, char** argv) {
   });
 
   // NEW in 67a1f21f: POST /account/password — UIAA (m.login.password), then
-  // re-hash and log out all devices except the current one.
+  // re-hash and optionally log out all devices except the current one.
   svr.Post("/_matrix/client/r0/account/password", [&ctx](const httplib::Request& req,
                                                          httplib::Response& res) {
     const auto token = extract_token(req);
@@ -603,6 +603,19 @@ int main(int argc, char** argv) {
       body = json::object();
     }
     const std::string new_password = body.value("new_password", "");
+    // NEW in ebb38cd: Matrix defaults logout_devices to true. Retain the old
+    // behavior for absent values, honor an explicit false, and reject a
+    // non-boolean the way request deserialization would.
+    bool logout_devices = true;
+    if (const auto it = body.find("logout_devices"); it != body.end()) {
+      if (!it->is_boolean()) {
+        ruma::respond(res, nlohmann::json{{"errcode", "M_INVALID_PARAM"},
+                                          {"error", "logout_devices must be a boolean."}},
+                      400);
+        return;
+      }
+      logout_devices = it->get<bool>();
+    }
 
     // UIAA: m.login.password stage with the CURRENT password.
     if (!body.contains("auth")) {
@@ -644,10 +657,12 @@ int main(int argc, char** argv) {
       return;
     }
 
-    // Logout all devices except the current one.
-    for (const auto& device : ctx.data->all_device_ids(*user)) {
-      if (device == current_device) continue;
-      ctx.data->remove_device(*user, device);
+    // NEW in ebb38cd: only log out other devices when requested.
+    if (logout_devices) {
+      for (const auto& device : ctx.data->all_device_ids(*user)) {
+        if (device == current_device) continue;
+        ctx.data->remove_device(*user, device);
+      }
     }
 
     ruma::respond(res, json::object());

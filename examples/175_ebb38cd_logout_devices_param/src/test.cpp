@@ -5,9 +5,8 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// UIAA (c85d363d) is now translated, so the first register returns 401 with
+// the m.login.dummy flow and the second (dummy-auth) register succeeds.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
@@ -62,7 +61,8 @@ void login_with_password(const char* password, std::string* body) {
 std::string server_url() { return std::string("http://127.0.0.1:") + kPort; }
 
 bool wait_for_server(httplib::Client& client) {
-  for (int i = 0; i < 100; ++i) {
+  // 60s budget: a cold RocksDB open on a loaded box can take >10s.
+  for (int i = 0; i < 600; ++i) {
     if (auto r = client.Get("/_matrix/client/versions")) return true;
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
@@ -102,10 +102,25 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register_login: first POST /register -> 401 + flows (UIAA) -----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  bool first_401 = r && r->status == 401 &&
+                   r->body.find("m.login.dummy") != std::string::npos;
+  expect(first_401, "first register returns 401 + flows");
+
+  // Complete the m.login.dummy stage (upstream: dummy auth registers directly).
+  std::string session;
+  if (r && r->status == 401) {
+    auto body = nlohmann::json::parse(r->body, nullptr, false);
+    if (!body.is_discarded()) session = body.value("session", "");
+  }
+  auto reg = nlohmann::json::parse(reg_body, nullptr, false);
+  if (!reg.is_discarded()) {
+    reg["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+    r = client.Post("/_matrix/client/r0/register", reg.dump(), "application/json");
+  }
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------
@@ -221,6 +236,126 @@ int main() {
   bool forbidden =
       r && r->status == 403 && r->body.find("M_FORBIDDEN") != std::string::npos;
   expect(forbidden, "login with incorrect password returns M_FORBIDDEN 403");
+
+  // ---- NEW in ebb38cd: logout_devices on password change --------------------
+  const std::string logout_localpart = "logout_devices_user";
+  const std::string logout_device_a = "LOGOUTDEVICEA";
+  const std::string logout_device_b = "LOGOUTDEVICEB";
+  const std::string initial_password = "initial-password-1";
+  const std::string temporary_password = "temporary-password-2";
+  const std::string final_password = "final-password-3";
+  const std::string other_password = "other-password-4";
+  auto sync_status = [&](const std::string& token) {
+    auto sync_response = client.Get(
+        "/_matrix/client/r0/sync",
+        {{"Authorization", "Bearer " + token}});
+    return sync_response ? sync_response->status : -1;
+  };
+
+  nlohmann::json logout_register = {
+      {"username", logout_localpart},
+      {"password", initial_password},
+      {"device_id", logout_device_a},
+      {"initial_device_display_name", "Device A"},
+      {"inhibit_login", false},
+  };
+  auto password_test = client.Post("/_matrix/client/r0/register",
+                                   logout_register.dump(),
+                                   "application/json");
+  expect(password_test && password_test->status == 401,
+         "password-change user starts UIAA with 401");
+  std::string logout_session;
+  if (password_test && password_test->status == 401) {
+    auto uiaa = nlohmann::json::parse(password_test->body, nullptr, false);
+    if (!uiaa.is_discarded()) logout_session = uiaa.value("session", "");
+  }
+  logout_register["auth"] = {{"type", "m.login.dummy"},
+                             {"session", logout_session}};
+  password_test = client.Post("/_matrix/client/r0/register",
+                              logout_register.dump(), "application/json");
+  expect(password_test && password_test->status == 200,
+         "password-change user registers with dummy auth");
+  std::string token_a;
+  if (password_test && password_test->status == 200) {
+    auto registered = nlohmann::json::parse(password_test->body, nullptr, false);
+    if (!registered.is_discarded()) {
+      token_a = registered.value("access_token", "");
+    }
+  }
+
+  nlohmann::json second_login = {
+      {"type", "m.login.password"},
+      {"identifier",
+       {{"type", "m.id.user"}, {"user", logout_localpart}}},
+      {"password", initial_password},
+      {"device_id", logout_device_b},
+  };
+  password_test = client.Post("/_matrix/client/r0/login", second_login.dump(),
+                              "application/json");
+  expect(password_test && password_test->status == 200,
+         "second device logs in before changing password");
+  std::string token_b;
+  if (password_test && password_test->status == 200) {
+    auto logged_in = nlohmann::json::parse(password_test->body, nullptr, false);
+    if (!logged_in.is_discarded()) {
+      token_b = logged_in.value("access_token", "");
+    }
+  }
+
+  auto change_password = [&](const std::string& current_password,
+                             const std::string& replacement_password,
+                             nlohmann::json logout_devices) {
+    nlohmann::json change = {
+        {"new_password", replacement_password},
+        {"auth",
+         {{"type", "m.login.password"}, {"password", current_password}}},
+    };
+    if (!logout_devices.is_null()) change["logout_devices"] = logout_devices;
+    return client.Post("/_matrix/client/r0/account/password",
+                       {{"Authorization", "Bearer " + token_a}},
+                       change.dump(), "application/json");
+  };
+
+  // An explicit false keeps the other device signed in.
+  password_test = change_password(initial_password, temporary_password, false);
+  expect(password_test && password_test->status == 200,
+         "logout_devices=false changes password");
+  expect(sync_status(token_b) == 200,
+         "logout_devices=false keeps the other device signed in");
+
+  // A non-boolean is rejected as a malformed request.
+  password_test =
+      change_password(temporary_password, temporary_password, "yes");
+  expect(password_test && password_test->status == 400 &&
+             password_test->body.find("M_INVALID_PARAM") != std::string::npos,
+         "non-boolean logout_devices is rejected");
+
+  // An explicit true removes the other device but keeps the current one.
+  password_test = change_password(temporary_password, final_password, true);
+  expect(password_test && password_test->status == 200,
+         "logout_devices=true changes password");
+  expect(sync_status(token_a) == 200,
+         "logout_devices=true keeps the current device signed in");
+  expect(sync_status(token_b) == 401,
+         "logout_devices=true removes the other device");
+
+  // A missing field retains upstream's default-true behavior.
+  second_login["password"] = final_password;
+  password_test = client.Post("/_matrix/client/r0/login", second_login.dump(),
+                              "application/json");
+  expect(password_test && password_test->status == 200,
+         "second device logs in again before default check");
+  if (password_test && password_test->status == 200) {
+    auto logged_in = nlohmann::json::parse(password_test->body, nullptr, false);
+    if (!logged_in.is_discarded()) {
+      token_b = logged_in.value("access_token", "");
+    }
+  }
+  password_test = change_password(final_password, other_password, nullptr);
+  expect(password_test && password_test->status == 200,
+         "omitted logout_devices changes password");
+  expect(sync_status(token_b) == 401,
+         "omitted logout_devices removes the other device");
 
   if (server_pid) ::kill(server_pid, SIGTERM);
 
