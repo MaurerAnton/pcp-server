@@ -27,27 +27,13 @@
 static std::string load_or_generate_keypair(sled::Db& storage) {
   if (auto existing = storage.get_root("keypair")) {
     std::string keypair = *existing;
-    
-    // Check if keypair has version prefix (1 byte version + 0xff + key)
-    if (keypair.size() >= 2 && static_cast<unsigned char>(keypair[1]) == 0xff) {
-      // Versioned format - return as-is
-      return keypair;
-    }
-    
-    // Old format (raw 32-byte key) - convert to versioned format
-    // Version 1: 1 byte version (1) + 0xff + 32-byte key
-    std::string versioned;
-    versioned.push_back(static_cast<char>(1));  // version 1
-    versioned.push_back(static_cast<char>(0xff));
-    versioned += keypair;
-    
-    // Update storage with versioned format
-    storage.insert_root("keypair", versioned);
-    return versioned;
+    // Raw seeds are binary: 0xff inside a 32-byte seed is not a delimiter.
+    if (keypair.size() == 32) return keypair;
+    const size_t sep = keypair.find(static_cast<char>(0xff));
+    if (sep != std::string::npos) keypair.erase(0, sep + 1);
+    if (keypair.size() == 32) return keypair;
   }
-  
-  // Generate new versioned keypair
-  const std::string seed = utils::generate_keypair();
+  const std::string seed = crypto::ed25519_generate_seed();
   storage.insert_root("keypair", seed);
   return seed;
 }
@@ -1109,4 +1095,47 @@ uint64_t Data::pdu_count(const std::string& pdu_id) const {
   // For now, return 0 as placeholder
   // In a real implementation, we'd track the count in a separate tree
   return 0;
+}
+
+// NEW in 6da4022: signing keys
+std::map<std::string, std::string> Data::get_signing_keys(const std::string& server_name) const {
+  std::map<std::string, std::string> result;
+  // Key format: server_name + 0xff + key_id -> base64 public key
+  std::string prefix = server_name + static_cast<char>(0xff);
+  for (const auto& [key, value] : db_.servertimeout_signingkey.scan_prefix(prefix)) {
+    // Extract key_id from key (after server_name + 0xff)
+    std::string key_id = key.substr(prefix.size());
+    result[key_id] = value;
+  }
+  return result;
+}
+
+void Data::add_signing_key(const std::string& server_name, const ServerSigningKeys& keys) {
+  for (const auto& [key_id, verify_key] : keys.verify_keys) {
+    std::string key = server_name + static_cast<char>(0xff) + key_id;
+    db_.servertimeout_signingkey.insert(key, verify_key.key);
+  }
+}
+
+// NEW in 6da4022: forward extremities
+std::vector<std::string> Data::get_forward_extremities(const std::string& room_id) const {
+  std::vector<std::string> result;
+  std::string prefix = room_id + static_cast<char>(0xff);
+  for (const auto& [key, value] : db_.roomid_forward_extremities.scan_prefix(prefix)) {
+    result.push_back(value);
+  }
+  return result;
+}
+
+void Data::set_forward_extremities(const std::string& room_id, const std::vector<std::string>& extremities) {
+  // Clear existing
+  std::string prefix = room_id + static_cast<char>(0xff);
+  for (const auto& [key, value] : db_.roomid_forward_extremities.scan_prefix(prefix)) {
+    db_.roomid_forward_extremities.erase(key);
+  }
+  // Add new
+  for (const auto& ext : extremities) {
+    std::string key = room_id + static_cast<char>(0xff) + ext;
+    db_.roomid_forward_extremities.insert(key, "");
+  }
 }

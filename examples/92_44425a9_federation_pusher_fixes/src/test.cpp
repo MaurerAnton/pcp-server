@@ -5,9 +5,8 @@
 //   login_after_register_correct_password:   dummy-auth register -> login 200
 //   login_after_register_incorrect_password: register -> login -> M_FORBIDDEN 403
 //
-// The 401-first assertion exercises UIAA, which this branch hasn't translated
-// yet (it arrived upstream in the skipped Apr 6-10 batch), so here the first
-// register succeeds directly. Everything else matches.
+// This snapshot implements UIAA: assert the initial 401 challenge, then
+// complete the m.login.dummy stage before checking registration and login.
 //
 // Environment note: this sandbox only routes loopback connections between
 // separate processes, so the harness spawns ./server as a child process
@@ -102,10 +101,22 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------

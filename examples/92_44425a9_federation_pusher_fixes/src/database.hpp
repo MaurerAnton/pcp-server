@@ -59,10 +59,37 @@ class Database {
   sled::Tree backup_latest;        // user -> latest version (folded base helper)
   sled::Tree userdevicetxnid_response;  // NEW in 4954df3c: txnid -> response bytes
   sled::Tree aliasid_alias;        // NEW in 3aa0c8ed: room+idx -> alias
-sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
-    sled::Tree roomserverids;       // NEW in 71500b1: room -> servers
-    Media media;                     // NEW in 821c608c: media repository
+  sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
+  sled::Tree roomserverids;        // NEW in 71500b1: room -> servers
+  Media media;                     // NEW in 821c608c: media repository
   Uiaa uiaa;                       // NEW in c85d363d: UIAA sessions
+
+  // NEW in 100307c: Short ID system for state storage optimization
+  // State hashes -> short state hashes (u64)
+  sled::Tree statehash_shortstatehash;
+  // Event IDs -> short event IDs
+  sled::Tree eventid_shorteventid;
+  // Short event IDs -> Event IDs
+  sled::Tree shorteventid_eventid;
+  // State keys -> short state keys (u64)
+  sled::Tree statekey_shortstatekey;
+  // State hashes -> short state hashes (reverse mapping)
+  sled::Tree statehash_shortstatehash_rev;
+  // Short event IDs -> short state hashes
+  sled::Tree shorteventid_shortstatehash;
+  // Short state hashes -> short event IDs
+  sled::Tree shortstatehash_shorteventid;
+  // Room ID -> short state hash
+  sled::Tree roomid_shortstatehash;
+
+  // NEW in 6da4022: forward extremities and signing keys
+  // Forward extremities for rooms (RoomId -> EventId)
+  sled::Tree roomid_forward_extremities;
+  // Server signing keys (ServerName + 0xff + key_id -> base64 public key)
+  sled::Tree servertimeout_signingkey;
+
+  // NEW in 44425a9: stateid_pduid renamed to stateid_eventid
+  sled::Tree stateid_eventid;
 
  private:
   Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
@@ -74,7 +101,15 @@ sled::Tree publicroomids;        // NEW in 3aa0c8ed: public rooms
            sled::Tree rs2,
            sled::Tree ro,
            sled::Tree ti,
-           sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl);
+           sled::Tree ba, sled::Tree be, sled::Tree bb, sled::Tree bl,
+           // NEW in 100307c: Short ID system
+           sled::Tree ssh, sled::Tree es, sled::Tree se,
+           sled::Tree sk, sled::Tree sr, sled::Tree ss,
+           sled::Tree ss2, sled::Tree rs3,
+           // NEW in 6da4022: forward extremities and signing keys
+           sled::Tree fe, sled::Tree sk2,
+           // NEW in 44425a9: stateid_eventid
+           sled::Tree se2);
 };
 
 }  // namespace database

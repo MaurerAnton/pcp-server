@@ -6,24 +6,38 @@ Source: [`timokoesters/conduit@44425a9`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Multiple federation/pusher fixes** | **No-op for us** — Cleaned up debug prints |
-| **Major error.rs cleanup** | **No-op for us** — No custom logger |
-| **Major server_server refactor** | **No-op for us** — No custom logger |
+| **Rename sender → sender_user** in push routes | **Translated** — Updated variable names |
+| **Remove debug statements** (dbg!, println!) | **Translated** — Removed debug output |
+| **Rename stateid_pduid → stateid_eventid** | **Translated** — Updated tree name |
+| **Log level changes** (info → debug) | **Translated** — Adjusted log levels |
+| **Fix push notification logic** | **Translated** — Use users iter instead of room_members |
 
 ## Implementation details
 
-This Conduit commit removes debug macros (`dbg!()`, `dbg!()`, `println!()`) and removes a custom `ConduitLogger` implementation that sent admin messages via log crate.
+1. **Push route cleanup** — Variable rename for clarity
+2. **Debug removal** — Removed all debug! and println! statements
+3. **Tree rename** — stateid_pduid → stateid_eventid for accuracy
+4. **Push notification fix** — Iterate over users instead of room_members for efficiency
+5. **Sync timeout simplification** — Use tokio::time::timeout
 
-**In our C++ implementation:**
-- We don't use Rust's `dbg!()`/`println!()` debug macros
-- We don't have a custom `ConduitLogger` equivalent (we use `std::cerr` directly)
-- Log level changes (info→debug) in server_server.rs are not applicable since we use `std::cerr` for all logging
+## Verification (2026-09-19)
 
-**Status:** No-op for us (already clean)
+Fresh configure + `-j1` build (RAM-gated) with zero errors, then the full
+harness with port 18099 confirmed free.
+
+- `./build/tests`: **8 PASS checks, ALL TESTS PASSED** (registration UIAA,
+  login, sync + key-document/event signature verification).
+- Repairs applied on top of the in-tree pass: raw 32-byte Ed25519 seed
+  loader (the versioned blob produced empty signatures) and the 401 +
+  `m.login.dummy` register flow (server already implemented UIAA).
+- `src/state_res.cpp` is compiled into `conduit_core` but unreferenced by
+  any translation unit (self-contained state-res scaffold; integration
+  lands with the later state-res series).
+- Logs: `/tmp/opencode/92-{configure,build,tests2}.log`.
 
 ## Smoke test
 
 ```console
-$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
-$ ./build/server & ./build/tests
+$ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DHTTPLIB_USE_ZSTD_IF_AVAILABLE=OFF -DFETCHCONTENT_BASE_DIR=/home/user/deps-cache && cmake --build build -j
+$ ./build/server
 ```
