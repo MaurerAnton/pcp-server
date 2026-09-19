@@ -133,6 +133,47 @@ std::optional<nlohmann::json> send_request(
   return json::parse(res->body, nullptr, false);
 }
 
+// NEW in 5049d0e (step 105 remediation): remote signing-key fetch for
+// inbound event verification. Plain GET (the keys endpoint needs no auth);
+// server may carry an explicit :port, else federation default 8448.
+std::map<std::string, std::string> fetch_server_keys(
+    const std::string& server) {
+  using json = nlohmann::json;
+  std::map<std::string, std::string> keys;
+  std::string host = server;
+  int port = 8448;
+  const auto colon = server.find(':');
+  if (colon != std::string::npos &&
+      server.find(':', colon + 1) == std::string::npos) {
+    host = server.substr(0, colon);
+    try {
+      port = std::stoi(server.substr(colon + 1));
+    } catch (...) {
+      return keys;
+    }
+  }
+  if (host.empty()) return keys;
+  httplib::SSLClient client(host, static_cast<uint16_t>(port));
+  client.enable_server_certificate_verification(false);  // sandbox proxy MITM
+  client.set_connection_timeout(5);
+  client.set_read_timeout(10);
+  auto res = client.Get("/_matrix/key/v2/server");
+  if (!res || res->status != 200) return keys;
+  const json doc = json::parse(res->body, nullptr, false);
+  if (doc.is_discarded() || !doc.is_object()) return keys;
+  for (const char* section : {"verify_keys", "old_verify_keys"}) {
+    const auto it = doc.find(section);
+    if (it == doc.end() || !it->is_object()) continue;
+    for (const auto& [key_id, entry] : it->items()) {
+      if (!entry.is_object()) continue;
+      const auto k = entry.find("key");
+      if (k != entry.end() && k->is_string() && !k->get<std::string>().empty())
+        keys.emplace(key_id, k->get<std::string>());
+    }
+  }
+  return keys;
+}
+
 bool xmatrix_destination_ok(const std::string& authorization,
                             const std::string& self) {
   // Authorization: X-Matrix origin=...,destination="...",key="...",sig="..."

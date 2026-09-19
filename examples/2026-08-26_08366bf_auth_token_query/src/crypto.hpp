@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <map>
 #include <string>
 
 namespace crypto {
@@ -38,6 +39,14 @@ void hash_and_sign_event(const std::string& hostname, const std::string& seed,
 // signatures). Used for key documents and federation requests (no content
 // hash involved).
 void sign_json(const std::string& hostname, const std::string& seed, json& obj);
+// NEW in 5049d0e (step 105 remediation): verify an event's signatures for
+// one server against a key_id -> base64url-pubkey map (e.g. from that
+// server's /key/v2/server document). Mirrors the verify half of
+// ruma::signatures::verify_event: strip signatures+unsigned (the exact
+// payload this lineage signs), canonical-dump, accept on the first valid
+// signature. Malformed input verifies as false, never throws.
+bool verify_event(const json& event, const std::string& server_name,
+                  const std::map<std::string, std::string>& keys);
 
 
 }  // namespace crypto

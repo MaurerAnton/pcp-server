@@ -1537,13 +1537,46 @@ svr.Post(R"(/_matrix/client/r0/rooms/(.+)/upgrade)",
                   auto fresp = federation::send_request(
                       ctx.data->hostname(), ctx.data->keypair(), srv, fpath);
                   if (!fresp) continue;
+                  // NEW in 5049d0e (step 105 remediation): verify signatures
+                  // on remotely-provided PDUs before ingesting (upstream
+                  // verify_event + fetch_required_signing_keys on join).
+                  // Keys are fetched once per sender server for this join.
+                  std::map<std::string,
+                           std::map<std::string, std::string>>
+                      join_keys;
                   for (const char* key : {"auth_chain", "state"}) {
                     if ((*fresp).contains(key) && (*fresp)[key].is_array()) {
                       for (auto& pdu : (*fresp)[key]) {
                         if (pdu.contains("event_id") && pdu.contains("room_id")) {
                           const std::string eid = pdu["event_id"].get<std::string>();
-                          if (!ctx.data->pdu_get(eid))
-                            ctx.data->pdu_append(eid, room_id, pdu);
+                          if (ctx.data->pdu_get(eid)) continue;
+                          const std::string sender =
+                              pdu.value("sender", "");
+                          const size_t colon = sender.find(':');
+                          if (colon == std::string::npos) {
+                            std::cerr << "[warn] join ingest: unattributable "
+                                         "sender, skipping "
+                                      << eid << "\n";
+                            continue;
+                          }
+                          const std::string sender_server =
+                              sender.substr(colon + 1);
+                          auto kit = join_keys.find(sender_server);
+                          if (kit == join_keys.end()) {
+                            kit = join_keys
+                                      .emplace(sender_server,
+                                               federation::fetch_server_keys(
+                                                   sender_server))
+                                      .first;
+                          }
+                          if (!crypto::verify_event(pdu, sender_server,
+                                                    kit->second)) {
+                            std::cerr << "[warn] join ingest: signature "
+                                         "verification failed, skipping "
+                                      << eid << "\n";
+                            continue;
+                          }
+                          ctx.data->pdu_append(eid, room_id, pdu);
                         }
                       }
                     }

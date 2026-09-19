@@ -25,6 +25,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <string>
 
 namespace {
@@ -72,6 +73,35 @@ bool wait_for_server(httplib::Client& client) {
 }  // namespace
 
 int main() {
+  // ---- NEW in 5049d0e (step 105 remediation): verify_event units ---------
+  // Pure crypto, no database involved.
+  {
+    const std::string seed(32, '\x42');
+    const std::string pub = crypto::ed25519_public_b64(seed);
+    const std::string kid = "ed25519:" + pub;
+    const std::map<std::string, std::string> keys{{kid, pub}};
+    nlohmann::json ev = {{"type", "m.room.message"},
+                         {"sender", "@u:example.com"},
+                         {"content", {{"body", "hi"}}}};
+    crypto::sign_json("example.com", seed, ev);
+    expect(crypto::verify_event(ev, "example.com", keys),
+           "freshly signed event verifies");
+    nlohmann::json tampered = ev;
+    tampered["content"]["body"] = "forged";
+    expect(!crypto::verify_event(tampered, "example.com", keys),
+           "tampered event fails verification");
+    expect(!crypto::verify_event(ev, "other.example", keys),
+           "wrong server fails verification");
+    expect(!crypto::verify_event(ev, "example.com", {}),
+           "unknown key fails verification");
+    nlohmann::json nosigs = ev;
+    nosigs.erase("signatures");
+    expect(!crypto::verify_event(nosigs, "example.com", keys),
+           "missing signatures fail verification");
+    expect(!crypto::verify_event(nlohmann::json::array(), "example.com", keys),
+           "non-object fails verification");
+  }
+
   const char* home = ::getenv("HOME");
   const std::filesystem::path data_dir =
       (home ? std::filesystem::path{home} : std::filesystem::path{"/tmp"}) /
@@ -102,10 +132,24 @@ int main() {
     return 2;
   }
 
-  // ---- register (adapted: no UIAA yet, direct success) ----------------------
+  // ---- register: UIAA challenge followed by dummy-auth completion ----------
+  // This snapshot implements UIAA (main.cpp:792-810); the old direct-200
+  // expectation predates it.
   std::string reg_body;
   registration_init(&reg_body);
   auto r = client.Post("/_matrix/client/r0/register", reg_body, "application/json");
+  expect(r && r->status == 401 &&
+             r->body.find("m.login.dummy") != std::string::npos,
+         "first register returns 401 + dummy flow");
+  auto challenge = r ? nlohmann::json::parse(r->body, nullptr, false)
+                     : nlohmann::json();
+  const std::string session = challenge.is_object()
+                                  ? challenge.value("session", "") : "";
+  expect(!session.empty(), "registration challenge supplies session");
+  auto registration = nlohmann::json::parse(reg_body);
+  registration["auth"] = {{"type", "m.login.dummy"}, {"session", session}};
+  r = client.Post("/_matrix/client/r0/register", registration.dump(),
+                  "application/json");
   expect(r && r->status == 200, "register returns 200");
 
   // ---- login_after_register_correct_password --------------------------------

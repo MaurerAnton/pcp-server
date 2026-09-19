@@ -200,6 +200,32 @@ bool ed25519_verify(const std::string& pub_b64, const std::string& msg,
   return ok;
 }
 
+// NEW in 5049d0e (step 105 remediation): signature verification for
+// inbound federation events. Returns false (never throws) on any malformed
+// input: non-object event, missing/non-object signatures, unknown server or
+// key id, undecodable key/signature.
+bool verify_event(const json& event, const std::string& server_name,
+                  const std::map<std::string, std::string>& keys) {
+  if (!event.is_object()) return false;
+  const auto sigs_it = event.find("signatures");
+  if (sigs_it == event.end() || !sigs_it->is_object()) return false;
+  const auto srv_it = sigs_it->find(server_name);
+  if (srv_it == sigs_it->end() || !srv_it->is_object() || srv_it->empty())
+    return false;
+  json to_verify = event;
+  to_verify.erase("signatures");
+  to_verify.erase("unsigned");
+  const std::string payload = to_verify.dump();
+  for (const auto& [key_id, sig] : srv_it->items()) {
+    if (!sig.is_string()) continue;
+    const auto key_it = keys.find(key_id);
+    if (key_it == keys.end()) continue;
+    if (ed25519_verify(key_it->second, payload, sig.get<std::string>()))
+      return true;
+  }
+  return false;
+}
+
 // ruma_signatures::sign_json.
 void sign_json(const std::string& hostname, const std::string& seed, json& obj) {
   json to_sign = obj;

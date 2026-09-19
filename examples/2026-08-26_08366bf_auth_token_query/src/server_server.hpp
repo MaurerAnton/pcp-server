@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <map>
 #include <optional>
 #include <string>
 
@@ -27,6 +28,13 @@ bool xmatrix_destination_ok(const std::string& authorization,
 // https://<destination>/.well-known/matrix/server and returns the m.server
 // delegation hint. Returns nullopt on any network/parse/format error.
 std::optional<std::string> request_well_known(const std::string& destination);
+// NEW in 5049d0e (step 105 remediation): fetch a remote server's signing
+// keys (upstream fetch_required_signing_keys, trimmed to the verification
+// need): GET https://<server>/_matrix/key/v2/server, returning key_id ->
+// base64url-pubkey merged from verify_keys and old_verify_keys. Empty on any
+// failure (unreachable, malformed, no keys).
+std::map<std::string, std::string> fetch_server_keys(
+    const std::string& server);
 
 
 

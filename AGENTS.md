@@ -331,4 +331,5 @@ both citations are treated as unverified. Static `git status` + full
 | 300 | 31918bb9 | Fix admin room processing | COVERED | 0 | Admin room already implemented |
 | 300 | bfbefb0c | Display async resolver error | COVERED | 0 | Base has no async resolver |
 | 301 | 08366bf | Only allow token query if auth type None | COVERED | 0 | Already implemented in 08366bf |
+| 105 | 5049d0e | Check signatures on join | DONE | 9607 | `examples/2026-08-26_08366bf_auth_token_query/src/crypto.cpp` verify_event + `server_server.cpp` fetch_server_keys + join-loop gates mirror `5049d0e` verify/key-fetch/ingest; fresh build, full suite (6 units) + 3 join checks pass (forged skipped, valid ingested). Event-ID recompute scoped out (lineage redacted form retains event_id) |
 | 200+ | various | Various | TODO | TBD | Later |
