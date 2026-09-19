@@ -123,6 +123,59 @@ void Data::token_replace(const std::string& user_id, const std::string& device_i
   db_.token_userid.insert(token, user_id);
 }
 
+// --- NEW in b02c5689 (step 14 remediation): to-device outbox -------------------
+std::vector<std::string> Data::devices_of(const std::string& user_id) const {
+  std::vector<std::string> out;
+  for (const auto& [k, v] : db_.userid_deviceids.get_iter(user_id))
+    out.push_back(v);
+  return out;
+}
+
+std::optional<std::string> Data::device_from_token(
+    const std::string& token) const {
+  for (const auto& [key, value] : db_.userdeviceid_token.iter_all()) {
+    if (value != token) continue;
+    const size_t sep = key.find(static_cast<char>(0xff));
+    if (sep == std::string::npos) continue;
+    return key.substr(sep + 1);
+  }
+  return std::nullopt;
+}
+
+void Data::todevice_add(const std::string& user_id,
+                        const std::string& device_id,
+                        const std::string& event_type,
+                        const std::string& sender,
+                        const nlohmann::json& content) {
+  std::string key = user_id;
+  key.push_back(static_cast<char>(0xff));
+  key += device_id;
+  key.push_back(static_cast<char>(0xff));
+  key += std::to_string(utils::millis_since_unix_epoch());
+  key.push_back('-');
+  key += utils::random_string(8);
+  db_.todevice_events.insert(
+      key, nlohmann::json{{"type", event_type},
+                          {"sender", sender},
+                          {"content", content}}
+                .dump());
+}
+
+std::vector<nlohmann::json> Data::todevice_take(
+    const std::string& user_id, const std::string& device_id) {
+  std::string prefix = user_id;
+  prefix.push_back(static_cast<char>(0xff));
+  prefix += device_id;
+  prefix.push_back(static_cast<char>(0xff));
+  std::vector<nlohmann::json> out;
+  for (const auto& [key, value] : db_.todevice_events.scan_prefix(prefix)) {
+    auto ev = nlohmann::json::parse(value, nullptr, false);
+    if (!ev.is_discarded()) out.push_back(std::move(ev));
+    db_.todevice_events.erase(key);
+  }
+  return out;
+}
+
 // --- membership ----------------------------------------------------------------
 
 void Data::room_join(const std::string& room_id, const std::string& user_id) {

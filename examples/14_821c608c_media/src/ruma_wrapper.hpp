@@ -118,6 +118,9 @@ struct SyncResponse {
   std::map<std::string, SyncResponse> joined;
   std::map<std::string, SyncResponse> invited;
   std::vector<std::string> stripped_state;
+  // NEW in b02c5689 (step 14 remediation): pending to-device events, as raw
+  // {type, sender, content} JSON strings, consumed on sync.
+  std::vector<std::string> to_device_events;
 };
 
 // NEW in 23cb550d: GET /_matrix/client/r0/rooms/<id>/messages

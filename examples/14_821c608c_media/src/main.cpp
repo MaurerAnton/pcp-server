@@ -317,8 +317,16 @@ ruma::MatrixResult<ruma::GetMessagesResponse> get_message_events_route(
 }
 
 ruma::MatrixResult<ruma::SyncResponse> sync_route(Context* ctx,
-                                                  const std::string& user_id) {
+                                                  const std::string& user_id,
+                                                  const std::string& device_id) {
   ruma::SyncResponse resp;
+
+  // NEW in b02c5689 (step 14 remediation): deliver and clear pending
+  // to-device events for the syncing device.
+  if (!device_id.empty()) {
+    for (auto& ev : ctx->data->todevice_take(user_id, device_id))
+      resp.to_device_events.push_back(ev.dump());
+  }
 
   // Joined rooms: real per-room timelines now.
   for (const auto& room_id : ctx->data->rooms_joined(user_id)) {
@@ -590,8 +598,62 @@ int main(int argc, char** argv) {
                     401);
       return;
     }
-    ruma::respond(res, sync_route(&ctx, *wrapper.user_id));
+    const std::string device_id =
+        ctx.data->device_from_token(*token).value_or("");
+    ruma::respond(res, sync_route(&ctx, *wrapper.user_id, device_id));
   });
+
+  // NEW in b02c5689 (step 14 remediation): PUT /sendToDevice — store a
+  // to-device event per target device for later /sync delivery. `*` fans
+  // out to all of the target user's known devices; unknown users/devices
+  // are silently skipped (upstream behavior).
+  svr.Put(R"(/_matrix/client/r0/sendToDevice/(.+)/(.+))",
+          [&ctx](const httplib::Request& req, httplib::Response& res) {
+            const auto token = extract_token(req);
+            std::optional<std::string> sender;
+            if (!token || !(sender = ctx.data->user_from_token(*token))) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_UNKNOWN_TOKEN"},
+                                           {"error", "Unrecognised access token"}},
+                            401);
+              return;
+            }
+            const std::string event_type = req.matches[1];
+            json body;
+            try {
+              body = json::parse(req.body);
+              if (!body.is_object()) throw std::runtime_error("no object");
+            } catch (...) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_INVALID_PARAM"},
+                                           {"error", "Invalid message body"}},
+                            400);
+              return;
+            }
+            const auto messages = body.find("messages");
+            if (messages == body.end() || !messages->is_object()) {
+              ruma::respond(res,
+                            nlohmann::json{{"errcode", "M_INVALID_PARAM"},
+                                           {"error", "Missing messages map"}},
+                            400);
+              return;
+            }
+            for (auto& [user_id, devices] : messages->items()) {
+              if (!devices.is_object()) continue;
+              if (!ctx.data->user_exists(user_id)) continue;
+              for (auto& [device_id, content] : devices.items()) {
+                if (device_id == "*") {
+                  for (const auto& dev : ctx.data->devices_of(user_id))
+                    ctx.data->todevice_add(user_id, dev, event_type, *sender,
+                                           content);
+                } else {
+                  ctx.data->todevice_add(user_id, device_id, event_type,
+                                         *sender, content);
+                }
+              }
+            }
+            ruma::respond(res, nlohmann::json::object());
+          });
 
   // --- NEW in 1af6dd98: server-side federation identity --------------------
 

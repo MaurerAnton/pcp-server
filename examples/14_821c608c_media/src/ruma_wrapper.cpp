@@ -234,13 +234,19 @@ void respond(httplib::Response& res, const MatrixResult<SyncResponse>& result) {
 
   // Always use the modern multi-room shape; an empty account yields empty maps.
   if (true) {
+    // NEW in b02c5689 (step 14 remediation): pending to-device events.
+    json to_device = json::array();
+    for (const auto& raw : r.to_device_events) {
+      auto ev = json::parse(raw, nullptr, false);
+      if (!ev.is_discarded()) to_device.push_back(std::move(ev));
+    }
     json out = {
         {"next_batch", ""},
         {"rooms",
          {{"invite", std::move(invite)},
           {"join", std::move(join)},
           {"leave", json::object()}}},
-        {"to_device", {{"events", json::array()}}},
+        {"to_device", {{"events", std::move(to_device)}}},
     };
     respond(res, out);
     return;

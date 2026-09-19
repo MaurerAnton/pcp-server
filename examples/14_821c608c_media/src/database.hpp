@@ -50,13 +50,17 @@ class Database {
   MultiValue userid_inviteroomids; // NEW in abcce95d
   MultiValue userid_leftroomids;   // NEW in 23cb550d (folded leave flow)
   Media media;                     // NEW in 821c608c: media repository
+  // NEW in b02c5689 (step 14 remediation): to-device outbox. Key layout:
+  // user_id + 0xff + device_id + 0xff + unique suffix -> event JSON
+  // {type, sender, content}. Entries are consumed (deleted) on sync.
+  sled::Tree todevice_events;
 
  private:
   Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
            sled::Tree pp, MultiValue rl, sled::Tree ep,
            sled::Tree rs, MultiValue ru, MultiValue ur,
            MultiValue ui, sled::Tree dn, MultiValue ul,
-           Media mf);
+           Media mf, sled::Tree td);
 };
 
 }  // namespace database

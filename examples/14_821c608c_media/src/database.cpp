@@ -47,7 +47,7 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
                    sled::Tree pp, MultiValue rl, sled::Tree ep,
                    sled::Tree rs, MultiValue ru, MultiValue ur,
                    MultiValue ui, sled::Tree dn, MultiValue ul,
-                   Media mf)
+                   Media mf, sled::Tree td)
     : userid_password(std::move(up)),
       userid_deviceids(std::move(ud)),
       userdeviceid_token(std::move(ut)),
@@ -61,7 +61,8 @@ Database::Database(sled::Tree up, MultiValue ud, sled::Tree ut, sled::Tree tu,
       userid_inviteroomids(std::move(ui)),
       userid_displayname(std::move(dn)),
       userid_leftroomids(std::move(ul)),
-      media(std::move(mf)) {}
+      media(std::move(mf)),
+      todevice_events(std::move(td)) {}
 
 Database Database::open(sled::Db* db) {
   return Database(db->open_tree("userid_password"),
@@ -77,7 +78,8 @@ Database Database::open(sled::Db* db) {
                   MultiValue(db->open_tree("userid_inviteroomids")),
                   db->open_tree("userid_displayname"),
                   MultiValue(db->open_tree("userid_leftroomids")),
-                  Media(db->open_tree("mediaid_file")));
+                  Media(db->open_tree("mediaid_file")),
+                  db->open_tree("todevice_events"));
 }
 
 }  // namespace database

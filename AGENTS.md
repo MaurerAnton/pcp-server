@@ -80,6 +80,7 @@ both citations are treated as unverified. Static `git status` + full
 | Step | Commit | Description | Status | Lines (src) | Notes |
 |------|--------|-------------|--------|-------------|-------|
 | 1-106 | various | Core Matrix implementation | DONE | varies | Real implementations |
+| 14 | b02c5689 | To-device messaging remediation | DONE | — | `examples/14_821c608c_media`: PUT /sendToDevice + outbox tree + sync to_device section + device_from_token; fresh build, 6 suite + 5 to-device checks pass (deliver-once, star fan-out). Zero sendToDevice coverage existed in any dir before |
 | 120 | 989d843c | Forbidden PDU context | DONE | ~1500 | Real |
 | 121 | e5c71195 | Federation errors | DONE | ~2000 | Real |
 | 122 | ddcf1a71 | Redaction send receipts | DONE | ~1800 | Real |

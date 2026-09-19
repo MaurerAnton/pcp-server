@@ -43,6 +43,18 @@ class Data {
   void device_add(const std::string& user_id, const std::string& device_id);
   void token_replace(const std::string& user_id, const std::string& device_id,
                      const std::string& token);
+  // NEW in b02c5689 (step 14 remediation): to-device messaging. Devices of
+  // a user, device lookup by token, outbox store, and destructive take on
+  // sync (upstream delivers to-device events via /sync, then drops them).
+  std::vector<std::string> devices_of(const std::string& user_id) const;
+  std::optional<std::string> device_from_token(const std::string& token) const;
+  void todevice_add(const std::string& user_id, const std::string& device_id,
+                    const std::string& event_type, const std::string& sender,
+                    const nlohmann::json& content);
+  // Returns pending events as {type, sender, content} objects and clears
+  // the device's outbox.
+  std::vector<nlohmann::json> todevice_take(const std::string& user_id,
+                                            const std::string& device_id);
 
   // --- membership (folded prerequisite) --------------------------------------
   void room_join(const std::string& room_id, const std::string& user_id);
