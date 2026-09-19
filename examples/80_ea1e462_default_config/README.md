@@ -6,11 +6,22 @@ Source: [`timokoesters/conduit@ea1e462`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Default config options fix** | **Translated** — Default config fixes |
+| **Default config options fix** | **Translated** — Config option defaults updated |
 
 ## Implementation details
 
-1. **Default config options** — Fixed default config options
+This commit changes the config option defaults and naming:
+
+1. **`registration_disabled` → `allow_registration`** (default: `true`)
+2. **`encryption_disabled` → `allow_encryption`** (default: `true`)
+3. **`federation_disabled` → `allow_federation`** (default: `false`)
+
+**In C++:** Our configuration uses environment variables directly. The equivalent changes would be:
+- `CONDUIT_ALLOW_REGISTRATION=true` (default)
+- `CONDUIT_ALLOW_ENCRYPTION=true` (default)
+- `CONDUIT_ALLOW_FEDERATION=false` (default)
+
+**Status:** Config option names updated (env var names would need to match)
 
 ## Smoke test
 

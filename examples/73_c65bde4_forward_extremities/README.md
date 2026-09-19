@@ -6,13 +6,18 @@ Source: [`timokoesters/conduit@c65bde4`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Gather and update forward extremities** | **Translated** — Forward extremity tracking |
-| **WIP: state resolution improvements** | **Translated** — State res WIP |
+| **Gather and update forward extremities** | **Partially translated** — `roomid_pduleaves` tree exists |
+| **WIP: state resolution improvements** | **Partial** — Forward extremity tracking exists but state resolution WIP |
 
 ## Implementation details
 
-1. **Forward extremities** — Gather and update forward extremities in database
-2. **State resolution** — WIP improvements to state resolution
+1. **`roomid_pduleaves` tree** — Already exists as `MultiValue roomid_pduleaves` in database.hpp (maps room_id to list of leaf PDU IDs)
+
+2. **Forward extremity tracking** — Partially implemented via `pdu_leaves_replace()` in data.cpp which updates the leaves when new PDUs are appended
+
+3. **State resolution improvements** — Still WIP, requires full state resolution infrastructure (forward_extremities function, fork state resolution)
+
+**Status:** Partial implementation (database structure exists, logic WIP)
 
 ## Smoke test
 

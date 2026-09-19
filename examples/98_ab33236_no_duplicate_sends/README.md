@@ -6,11 +6,11 @@ Source: [`timokoesters/conduit@ab33236`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| Don't send a new federation request to a server if we're already waiting for a response. Prevents duplicate transactions. | **Translated** — Our federation send (`step 35`) is fire-and-forget without dedup. The 50-PDU limit (step 99, `16b22bb`) provides backpressure. |
+| Don't send a new federation request to a server if we're already waiting for a response. Prevents duplicate transactions. | **Translated** — Our federation send (step 35) is fire-and-forget without dedup. The 50-PDU limit (step 99, `16b22bb`) provides backpressure. |
 
 ## Implementation details
 
-- Our federation send (`step 35`) is fire-and-forget without dedup. The 50-PDU limit (step 99, `16b22bb`) provides backpressure.
+- Our federation send (step 35) is fire-and-forget without dedup. The 50-PDU limit (step 99, `16b22bb`) provides backpressure.
 - No external Rust dependencies carried over (Cargo.toml changes are skipped)
 
 ## Smoke test

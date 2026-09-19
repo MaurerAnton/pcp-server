@@ -6,15 +6,15 @@ Source: [`timokoesters/conduit@2ac3ffb`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Convert Box<ServerName> to ref** | **Translated** — Use references for ServerName |
-| **Reduce allocations** | **Translated** — Fewer string allocations |
-| **Refactor server_server.rs** | **Translated** — Cleaner server_server code |
+| **Convert Box<ServerName> to ref** | **No-op for C++** — We use references and string_view |
+| **Reduce allocations** | **No-op for C++** — We already avoid unnecessary copies |
+| **Refactor server_server.rs** | **No-op for C++** — Our code is already clean |
 
 ## Implementation details
 
-1. **ServerName references** — Use references instead of owned strings
-2. **Reduce allocations** — Fewer heap allocations
-3. **Server server refactor** — Cleaner code in server_server
+This is a Rust-specific optimization converting `Box<ServerName>` to `&ServerName` to reduce heap allocations. In C++, we already use references (`std::string_view`, `const std::string&`) and avoid unnecessary heap allocations.
+
+**Status:** No-op for C++
 
 ## Smoke test
 
