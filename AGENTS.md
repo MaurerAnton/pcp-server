@@ -80,6 +80,7 @@ both citations are treated as unverified. Static `git status` + full
 | Step | Commit | Description | Status | Lines (src) | Notes |
 |------|--------|-------------|--------|-------------|-------|
 | 1-106 | various | Core Matrix implementation | DONE | varies | Real implementations |
+| 91 | 6da4022 | State res actually works | DONE | — | `examples/91_6da4022_make_state_res_work`: extremity/key stores + state_res algorithm compile+link; fresh build, 14 suite checks pass. Repaired keypair-seed, UIAA test, deactivate route, invite return; fixed get_forward_extremities key/value bug found by new units |
 | 94 | a77fcd1 | State IDs federation | DONE | — | `examples/94_a77fcd1_state_ids_federation`: wired /state_ids route (`src/main.cpp`) + short-ID trees; fresh build, full suite + route-shape checks pass. Repaired keypair-seed, UIAA test, deactivate route, room_invite return; dead signing/extremity decls + state_res.cpp left out of build |
 | 93 | 100307c | Optimize state storage (short IDs) | DONE | — | `examples/93_100307c_optimize_state_storage`: short-ID trees opened (unwired); fresh build, 8 suite checks pass. Repaired keypair-seed, UIAA test, deactivate route, room_invite return, appservice link |
 | 92 | 44425a9 | Federation/pusher fixes | DONE | — | `examples/92_44425a9_federation_pusher_fixes`: sender rename, dbg removal, stateid_eventid tree, users-iter push logic (`src/database.hpp:91`); fresh build, 8 suite checks pass. Repaired keypair-seed + UIAA test; state_res.cpp compiled but unreferenced |
