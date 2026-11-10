@@ -8,24 +8,24 @@ COPY . /src
 WORKDIR /src
 
 RUN cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DPROGRESSIVE_BUILD_TESTS=OFF && \
+      -DPCP_BUILD_TESTS=OFF && \
     cmake --build build -j$(nproc) && \
-    strip build/src/progressive-server
+    strip build/src/pcp-server
 
 FROM alpine:edge
 
 RUN apk add --no-cache \
     boost-url boost-json libstdc++ sqlite-libs openssl && \
-    addgroup -S progressive && adduser -S progressive -G progressive
+    addgroup -S pcp && adduser -S pcp -G pcp
 
-COPY --from=builder /src/build/src/progressive-server /usr/local/bin/
-COPY --from=builder /src/src/progressive/storage/schema /usr/share/progressive-server/storage/schema
+COPY --from=builder /src/build/src/pcp-server /usr/local/bin/
+COPY --from=builder /src/src/pcp/storage/schema /usr/share/pcp-server/storage/schema
 
 EXPOSE 8008 8448
 
-USER progressive
-ENTRYPOINT ["/usr/local/bin/progressive-server"]
-CMD ["-c", "/etc/progressive/homeserver.yaml"]
+USER pcp
+ENTRYPOINT ["/usr/local/bin/pcp-server"]
+CMD ["-c", "/etc/pcp/homeserver.yaml"]
 
 # Copy Grafana dashboard
-COPY contrib/grafana/progressive-dashboard.json /etc/grafana/dashboards/
+COPY contrib/grafana/pcp-dashboard.json /etc/grafana/dashboards/

@@ -2,11 +2,11 @@
 #include <string_view>
 #include <vector>
 
-#include "progressive/config/config.hpp"
-#include "progressive/crypto/signing.hpp"
-#include "progressive/server/server.hpp"
-#include "progressive/types/matrix_id.hpp"
-#include "progressive/util/random.hpp"
+#include "pcp/config/config.hpp"
+#include "pcp/crypto/signing.hpp"
+#include "pcp/server/server.hpp"
+#include "pcp/types/matrix_id.hpp"
+#include "pcp/util/random.hpp"
 
 namespace {
 
@@ -19,12 +19,12 @@ void print_banner() {
   ██║     ██║  ██║╚██████╔╝╚██████╔╝██║  ██║███████╗███████║███████║██║ ╚████╔╝ ███████╗
   ╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚══════╝╚══════╝╚══════╝╚═╝  ╚═══╝  ╚══════╝
 
-     Progressive Server v0.1.0 — The Matrix protocol, in C++
+     PCP Server v0.1.0 — The Matrix protocol, in C++
   )" << std::endl;
 }
 
 void print_help() {
-  std::cout << "Usage: progressive-server [options]\n\n"
+  std::cout << "Usage: pcp-server [options]\n\n"
             << "Options:\n"
             << "  -c, --config PATH   Path to config file (default: homeserver.yaml)\n"
             << "  -h, --help          Show this help\n"
@@ -34,7 +34,7 @@ void print_help() {
 }
 
 int generate_config() {
-  std::cout << R"(# Progressive Server configuration
+  std::cout << R"(# PCP Server configuration
 server_name: "localhost"
 public_baseurl: "http://localhost:8008/"
 listeners:
@@ -69,14 +69,14 @@ int main(int argc, char* argv[]) {
       return 0;
     }
     if (arg == "-v" || arg == "--version") {
-      std::cout << "progressive-server 0.1.0\n";
+      std::cout << "pcp-server 0.1.0\n";
       return 0;
     }
     if (arg == "--generate-config") {
       return generate_config();
     }
     if (arg == "--generate-keys") {
-      auto key = progressive::crypto::generate_ed25519_keypair();
+      auto key = pcp::crypto::generate_ed25519_keypair();
       std::cout << "public_key: \"" << key.public_key_b64() << "\"\n";
       std::cout << "key_id: \"" << key.key_id() << "\"\n";
       return 0;
@@ -90,8 +90,8 @@ int main(int argc, char* argv[]) {
   print_banner();
 
   try {
-    auto cfg = progressive::config::Config::load(config_path);
-    progressive::server::Server server(std::move(cfg));
+    auto cfg = pcp::config::Config::load(config_path);
+    pcp::server::Server server(std::move(cfg));
     server.run();
   } catch (const std::exception& e) {
     std::cerr << "Fatal: " << e.what() << std::endl;

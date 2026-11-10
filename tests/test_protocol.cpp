@@ -1,14 +1,14 @@
 #include <gtest/gtest.h>
 
-#include <progressive/activitypub/types.hpp>
-#include <progressive/federation/auth.hpp>
-#include <progressive/irc/parser.hpp>
-#include <progressive/irc/services.hpp>
-#include <progressive/xmpp/extensions.hpp>
+#include <pcp/activitypub/types.hpp>
+#include <pcp/federation/auth.hpp>
+#include <pcp/irc/parser.hpp>
+#include <pcp/irc/services.hpp>
+#include <pcp/xmpp/extensions.hpp>
 
-using namespace progressive::irc;
-using namespace progressive::xmpp;
-using namespace progressive::federation;
+using namespace pcp::irc;
+using namespace pcp::xmpp;
+using namespace pcp::federation;
 
 TEST(IrcParser, BasicMessage) {
   auto msg = IrcMessage::parse("NICK alice");
@@ -88,14 +88,14 @@ TEST(XmppExtensions, MucCreateAndJoin) {
 }
 
 TEST(ActivityPub, WebFingerResponse) {
-  auto json = progressive::activitypub::webfinger_response("acct:alice@example.com", "example.com");
+  auto json = pcp::activitypub::webfinger_response("acct:alice@example.com", "example.com");
   EXPECT_EQ(json["subject"], "acct:alice@example.com");
   EXPECT_GT(json["links"].size(), 0u);
   EXPECT_EQ(json["links"][0]["rel"], "self");
 }
 
 TEST(ActivityPub, ActivityJson) {
-  progressive::activitypub::Activity a;
+  pcp::activitypub::Activity a;
   a.type = "Create";
   a.actor = "https://example.com/users/alice";
   a.object = "https://example.com/post/1";

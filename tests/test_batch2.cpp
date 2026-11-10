@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <nlohmann/json.hpp>
-#include <progressive/federation/auth.hpp>
-#include <progressive/federation/federation_server.hpp>
-#include <progressive/push/base_rules.hpp>
-#include <progressive/push/evaluator.hpp>
+#include <pcp/federation/auth.hpp>
+#include <pcp/federation/federation_server.hpp>
+#include <pcp/push/base_rules.hpp>
+#include <pcp/push/evaluator.hpp>
 
-using namespace progressive;
+using namespace pcp;
 
 // === Federation tests ===
 TEST(Federation, PDUFromJson) {

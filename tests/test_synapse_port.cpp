@@ -1,15 +1,15 @@
 #include <gtest/gtest.h>
 
-#include <progressive/push/base_rules.hpp>
-#include <progressive/state/event_auth.hpp>
-#include <progressive/state/room_version.hpp>
-#include <progressive/state/state_resolution.hpp>
+#include <pcp/push/base_rules.hpp>
+#include <pcp/state/event_auth.hpp>
+#include <pcp/state/room_version.hpp>
+#include <pcp/state/state_resolution.hpp>
 
-using namespace progressive::state;
-using namespace progressive::push;
-#include <progressive/state/state_resolution.hpp>
+using namespace pcp::state;
+using namespace pcp::push;
+#include <pcp/state/state_resolution.hpp>
 
-using namespace progressive::state;
+using namespace pcp::state;
 
 static ResolvableEvent make_ev(std::string eid, std::string type, std::string sender,
                                std::string state_key = "", int depth = 1) {
@@ -479,7 +479,7 @@ TEST(SynapseAdmin, RoomList) {
   EXPECT_TRUE(j["rooms"].is_array());
 }
 TEST(SynapseAdmin, ServerVersion) {
-  std::string ver = "Progressive 0.1.0";
+  std::string ver = "PCP 0.1.0";
   EXPECT_FALSE(ver.empty());
 }
 

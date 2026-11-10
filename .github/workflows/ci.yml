@@ -31,7 +31,7 @@ jobs:
         run: >
           cmake -B build -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-          -DPROGRESSIVE_BUILD_TESTS=ON
+          -DPCP_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build build --parallel $(nproc)
@@ -54,7 +54,7 @@ jobs:
         run: >
           cmake -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
-          -DPROGRESSIVE_BUILD_TESTS=ON
+          -DPCP_BUILD_TESTS=ON
           -DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR"
 
       - name: Build
@@ -116,9 +116,9 @@ jobs:
             libboost-dev libboost-url-dev libboost-json-dev \
             libssl-dev libpq-dev libsqlite3-dev nlohmann-json3-dev curl python3
       - name: Configure CMake
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROGRESSIVE_BUILD_TESTS=OFF
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCP_BUILD_TESTS=OFF
       - name: Build server
-        run: cmake --build build --parallel $(nproc) --target progressive-server
+        run: cmake --build build --parallel $(nproc) --target pcp-server
       - name: Run E2E tests
         run: bash tests/integration.sh
 
@@ -129,9 +129,9 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: progressive
-          POSTGRES_PASSWORD: progressive
-          POSTGRES_DB: progressive
+          POSTGRES_USER: pcp
+          POSTGRES_PASSWORD: pcp
+          POSTGRES_DB: pcp
         ports:
           - 5432:5432
         options: >-

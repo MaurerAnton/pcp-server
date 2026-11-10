@@ -18,7 +18,7 @@ database:
     database: ":memory:"
 YEOF
 
-"$DIR/build/src/progressive-server" -c /tmp/pgtest.yaml &
+"$DIR/build/src/pcp-server" -c /tmp/pgtest.yaml &
 PID=$!
 for i in $(seq 1 30); do curl -sf http://localhost:8999/_matrix/client/versions >/dev/null 2>&1 && break; sleep 1; done
 

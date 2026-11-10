@@ -1,9 +1,9 @@
-# Contributing to Progressive Server
+# Contributing to PCP Server
 
 ## Build
 
 ```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROGRESSIVE_BUILD_TESTS=ON
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCP_BUILD_TESTS=ON
 cmake --build build -j$(nproc)
 cd build && ctest --output-on-failure
 ```
@@ -12,12 +12,12 @@ cd build && ctest --output-on-failure
 
 - C++23, `clang-format --style=file` (Google-based, 2-space indent, 100 cols)
 - `.hpp` for headers, `.cpp` for implementation
-- Namespaces: `progressive::` with sub-namespaces per module
+- Namespaces: `pcp::` with sub-namespaces per module
 
 ## Architecture
 
 ```
-src/progressive/
+src/pcp/
 ├── types/       Domain types (UserID, RoomID, EventID)
 ├── config/      YAML/JSON config loading
 ├── events/      Event model, factory

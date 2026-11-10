@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(progressive-server
+project(pcp-server
   VERSION 0.1.0
-  DESCRIPTION "Progressive Matrix homeserver in C++"
+  DESCRIPTION "PCP Matrix homeserver in C++"
   LANGUAGES CXX
 )
 
@@ -9,9 +9,9 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(PROGRESSIVE_BUILD_TESTS "Build tests" ON)
-option(PROGRESSIVE_USE_POSTGRES "Enable PostgreSQL support" ON)
-option(PROGRESSIVE_USE_SQLITE "Enable SQLite support" ON)
+option(PCP_BUILD_TESTS "Build tests" ON)
+option(PCP_USE_POSTGRES "Enable PostgreSQL support" ON)
+option(PCP_USE_SQLITE "Enable SQLite support" ON)
 
 include(FetchContent)
 
@@ -24,7 +24,7 @@ FetchContent_Declare(nlohmann_json
 FetchContent_MakeAvailable(nlohmann_json)
 
 # Googletest
-if(PROGRESSIVE_BUILD_TESTS)
+if(PCP_BUILD_TESTS)
   FetchContent_Declare(googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG v1.17.0
@@ -36,11 +36,11 @@ endif()
 find_package(Boost CONFIG REQUIRED COMPONENTS url json)
 find_package(OpenSSL REQUIRED)
 
-if(PROGRESSIVE_USE_POSTGRES)
+if(PCP_USE_POSTGRES)
   find_package(PostgreSQL QUIET)
 endif()
 
-if(PROGRESSIVE_USE_SQLITE)
+if(PCP_USE_SQLITE)
   find_package(SQLite3 QUIET)
   if(NOT SQLite3_FOUND)
     # Fallback: try pkg-config
@@ -53,7 +53,7 @@ endif()
 
 # Subdirectories
 add_subdirectory(src)
-if(PROGRESSIVE_BUILD_TESTS)
+if(PCP_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
 endif()

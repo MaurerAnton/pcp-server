@@ -1,11 +1,11 @@
 #include <gtest/gtest.h>
 
-#include <progressive/push/base_rules.hpp>
-#include <progressive/push/evaluator.hpp>
-#include <progressive/push/types.hpp>
-#include <progressive/push/utils.hpp>
+#include <pcp/push/base_rules.hpp>
+#include <pcp/push/evaluator.hpp>
+#include <pcp/push/types.hpp>
+#include <pcp/push/utils.hpp>
 
-using namespace progressive::push;
+using namespace pcp::push;
 
 TEST(PushBaseRules, AllRulesNonEmpty) {
   auto& rules = all_base_rules();

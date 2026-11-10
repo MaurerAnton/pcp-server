@@ -1,12 +1,12 @@
-# Progressive Server
+# PCP Server
 
 **Matrix homeserver written in C++23** — built from scratch for the Matrix ecosystem.
 
-[![CI](https://github.com/progressive-chat/progressive-server/actions/workflows/ci.yml/badge.svg)](https://github.com/progressive-chat/progressive-server/actions/workflows/ci.yml)
+[![CI](https://github.com/pcp-chat/pcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/pcp-chat/pcp-server/actions/workflows/ci.yml)
 
 ## Overview
 
-Progressive Server is a high-performance Matrix homeserver implemented in modern C++23. It is built from the ground up, using **Synapse** as the primary architectural reference, with plans to also draw from **Dendrite**, **Conduit**, and other Matrix implementations.
+PCP Server is a high-performance Matrix homeserver implemented in modern C++23. It is built from the ground up, using **Synapse** as the primary architectural reference, with plans to also draw from **Dendrite**, **Conduit**, and other Matrix implementations.
 
 ### Why C++?
 
@@ -59,16 +59,16 @@ cmake --build build -j$(nproc)
 
 ```bash
 # Generate config
-./build/src/progressive-server --generate-config > homeserver.yaml
+./build/src/pcp-server --generate-config > homeserver.yaml
 
 # Start server
-./build/src/progressive-server -c homeserver.yaml
+./build/src/pcp-server -c homeserver.yaml
 ```
 
 ### Tests
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DPROGRESSIVE_BUILD_TESTS=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DPCP_BUILD_TESTS=ON
 cmake --build build -j$(nproc)
 cd build && ctest --output-on-failure
 ```

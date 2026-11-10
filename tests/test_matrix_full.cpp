@@ -1,13 +1,13 @@
 #include <gtest/gtest.h>
 
-#include <progressive/push/base_rules.hpp>
-#include <progressive/push/evaluator.hpp>
-#include <progressive/state/event_auth.hpp>
-#include <progressive/state/room_version.hpp>
-#include <progressive/state/state_resolution.hpp>
+#include <pcp/push/base_rules.hpp>
+#include <pcp/push/evaluator.hpp>
+#include <pcp/state/event_auth.hpp>
+#include <pcp/state/room_version.hpp>
+#include <pcp/state/state_resolution.hpp>
 
-using namespace progressive;
-using namespace progressive::state;
+using namespace pcp;
+using namespace pcp::state;
 
 static ResolvableEvent make_event(std::string eid, std::string type, std::string state_key,
                                   std::string sender, int depth, int64_t ts = 100) {

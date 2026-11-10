@@ -1,5 +1,5 @@
 # =============================================================================
-# Progressive Server — Docker Compose (Development)
+# PCP Server — Docker Compose (Development)
 # =============================================================================
 # Start everything:
 #   docker compose up -d
@@ -11,11 +11,11 @@
 #   docker compose down -v
 #
 # Services:
-#   progressive   – the main server binary (built from Dockerfile)
+#   pcp   – the main server binary (built from Dockerfile)
 #   postgres      – PostgreSQL 16 (production-grade database)
 #   valkey        – optional caching layer (for rate limiting, sessions)
 #
-# The progressive service expects a Dockerfile in this directory.
+# The pcp service expects a Dockerfile in this directory.
 # If you do not have one yet, run:
 #   docker compose build
 #   docker compose up -d
@@ -26,9 +26,9 @@ version: "3.9"
 services:
 
   # =========================================================================
-  # Progressive Server
+  # PCP Server
   # =========================================================================
-  progressive:
+  pcp:
     build:
       context: .
       dockerfile: Dockerfile
@@ -37,9 +37,9 @@ services:
         CMAKE_BUILD_TYPE: RelWithDebInfo
         # Number of parallel compile jobs (0 = auto-detect)
         BUILD_JOBS: "0"
-    image: progressive-chat/progressive-server:latest
+    image: pcp-chat/pcp-server:latest
 
-    container_name: progressive
+    container_name: pcp
 
     ports:
       # Matrix client-server API
@@ -63,17 +63,17 @@ services:
 
     volumes:
       # Mount the config file read-only
-      - ./progressive.yaml:/etc/progressive/progressive.yaml:ro
+      - ./pcp.yaml:/etc/pcp/pcp.yaml:ro
       # Persistent media store (uploads, avatars, attachments)
-      - progressive_media:/var/lib/progressive/media
+      - pcp_media:/var/lib/pcp/media
       # Persistent data directory (SQLite DB, signing keys, etc.)
-      - progressive_data:/var/lib/progressive/data
+      - pcp_data:/var/lib/pcp/data
       # TLS certificates (optional — mount your own)
-      # - ./certs:/etc/progressive/certs:ro
+      # - ./certs:/etc/pcp/certs:ro
 
     environment:
       # Override config path if needed
-      PROGRESSIVE_CONFIG: /etc/progressive/progressive.yaml
+      PCP_CONFIG: /etc/pcp/pcp.yaml
 
     depends_on:
       postgres:
@@ -106,14 +106,14 @@ services:
   # =========================================================================
   postgres:
     image: postgres:16-alpine
-    container_name: progressive-postgres
+    container_name: pcp-postgres
 
     environment:
-      POSTGRES_USER: progressive
-      POSTGRES_PASSWORD: progressive
-      POSTGRES_DB: progressive
+      POSTGRES_USER: pcp
+      POSTGRES_PASSWORD: pcp
+      POSTGRES_DB: pcp
       # Additional databases used when separate_databases: true
-      # POSTGRES_MULTIPLE_DATABASES: "progressive_matrix,progressive_irc,progressive_xmpp"
+      # POSTGRES_MULTIPLE_DATABASES: "pcp_matrix,pcp_irc,pcp_xmpp"
 
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -125,7 +125,7 @@ services:
       - "127.0.0.1:5432:5432"
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U progressive -d progressive"]
+      test: ["CMD-SHELL", "pg_isready -U pcp -d pcp"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -146,7 +146,7 @@ services:
   # Remove this service and its depends_on if you do not need caching.
   valkey:
     image: valkey/valkey:8-alpine
-    container_name: progressive-valkey
+    container_name: pcp-valkey
 
     command: >
       valkey-server
@@ -182,19 +182,19 @@ services:
 volumes:
   pgdata:
     driver: local
-    name: progressive_pgdata
+    name: pcp_pgdata
 
-  progressive_media:
+  pcp_media:
     driver: local
-    name: progressive_media
+    name: pcp_media
 
-  progressive_data:
+  pcp_data:
     driver: local
-    name: progressive_data
+    name: pcp_data
 
   valkeydata:
     driver: local
-    name: progressive_valkeydata
+    name: pcp_valkeydata
 
 # =============================================================================
 # Networks (optional — Docker Compose creates a default network automatically)
@@ -202,7 +202,7 @@ volumes:
 # Uncomment to customise:
 #
 # networks:
-#   progressive-net:
+#   pcp-net:
 #     driver: bridge
 #     ipam:
 #       config:

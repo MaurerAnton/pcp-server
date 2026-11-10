@@ -1,10 +1,10 @@
-# Deploying Progressive Server
+# Deploying PCP Server
 
 ## Quick Start (Docker Compose)
 
 ```bash
 # Generate config
-docker compose run --rm progressive ./build/src/progressive-server --generate-config > homeserver.yaml
+docker compose run --rm pcp ./build/src/pcp-server --generate-config > homeserver.yaml
 # Edit server_name and database settings
 vim homeserver.yaml
 # Start
@@ -15,16 +15,16 @@ docker compose up -d
 
 ### 1. Build
 ```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROGRESSIVE_BUILD_TESTS=OFF
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPCP_BUILD_TESTS=OFF
 cmake --build build -j$(nproc)
-sudo cp build/src/progressive-server /usr/local/bin/
+sudo cp build/src/pcp-server /usr/local/bin/
 ```
 
 ### 2. Configure
 ```bash
-sudo mkdir -p /etc/progressive /var/lib/progressive/media /var/lib/progressive/data
-sudo chown -R progressive:progressive /etc/progressive /var/lib/progressive
-progressive-server --generate-config > /etc/progressive/homeserver.yaml
+sudo mkdir -p /etc/pcp /var/lib/pcp/media /var/lib/pcp/data
+sudo chown -R pcp:pcp /etc/pcp /var/lib/pcp
+pcp-server --generate-config > /etc/pcp/homeserver.yaml
 ```
 
 Edit `homeserver.yaml`:
@@ -40,17 +40,17 @@ listeners:
 database:
   name: psycopg2
   args:
-    user: progressive
+    user: pcp
     password: your-password
     host: localhost
-    database: progressive
+    database: pcp
 ```
 
 ### 3. Systemd
 ```bash
-sudo cp contrib/systemd/progressive-server.service /etc/systemd/system/
+sudo cp contrib/systemd/pcp-server.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now progressive-server
+sudo systemctl enable --now pcp-server
 ```
 
 ### 4. Nginx reverse proxy

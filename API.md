@@ -1,4 +1,4 @@
-# Progressive Server API Reference
+# PCP Server API Reference
 
 ## Protocols
 

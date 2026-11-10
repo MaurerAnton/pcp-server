@@ -1,10 +1,10 @@
 #include <gtest/gtest.h>
 
-#include <progressive/state/event_auth.hpp>
-#include <progressive/state/room_version.hpp>
-#include <progressive/state/state_resolution.hpp>
+#include <pcp/state/event_auth.hpp>
+#include <pcp/state/room_version.hpp>
+#include <pcp/state/state_resolution.hpp>
 
-using namespace progressive::state;
+using namespace pcp::state;
 
 static ResolvableEvent make_ev(std::string eid, std::string type, std::string sender,
                                std::string state_key = "", int depth = 1, int64_t ts = 100) {

@@ -1,12 +1,12 @@
 #!/bin/bash
-# Progressive Server load test
+# PCP Server load test
 # Usage: bash contrib/benchmark.sh
 
 SERVER="${1:-http://localhost:8008}"
 CONCURRENCY="${2:-10}"
 DURATION="${3:-30s}"
 
-echo "=== Progressive Server Benchmark ==="
+echo "=== PCP Server Benchmark ==="
 echo "Server: $SERVER"
 echo "Concurrency: $CONCURRENCY"
 echo "Duration: $DURATION"

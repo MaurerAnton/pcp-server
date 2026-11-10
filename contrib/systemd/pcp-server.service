@@ -1,0 +1,17 @@
+[Unit]
+Description=PCP Matrix Homeserver
+After=network.target postgresql.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=pcp
+Group=pcp
+ExecStart=/usr/local/bin/pcp-server -c /etc/pcp/homeserver.yaml
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

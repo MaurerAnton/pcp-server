@@ -3,7 +3,7 @@ build-test/
 *.o
 *.a
 *.so
-progressive.db
+pcp.db
 .vscode/
 .idea/
 *.swp

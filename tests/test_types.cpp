@@ -1,15 +1,15 @@
 #include <gtest/gtest.h>
 
-#include <progressive/events/event.hpp>
-#include <progressive/json/canonical.hpp>
-#include <progressive/types/matrix_id.hpp>
-#include <progressive/types/requester.hpp>
-#include <progressive/types/state_map.hpp>
-#include <progressive/util/random.hpp>
+#include <pcp/events/event.hpp>
+#include <pcp/json/canonical.hpp>
+#include <pcp/types/matrix_id.hpp>
+#include <pcp/types/requester.hpp>
+#include <pcp/types/state_map.hpp>
+#include <pcp/util/random.hpp>
 #include <unordered_set>
 
-using namespace progressive;
-using namespace progressive::events;
+using namespace pcp;
+using namespace pcp::events;
 
 TEST(MatrixID, UserIDParsing) {
   auto uid = UserID::from_string("@alice:example.com");
