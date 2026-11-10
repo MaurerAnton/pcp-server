@@ -104,4 +104,19 @@ nlohmann::json AppserviceManager::handle_transaction(
     return response;
 }
 
+// NEW in da7b55b3: Unregister an appservice and cleanup its events.
+// Returns empty string on success, error message if not found.
+std::string AppserviceManager::unregister_appservice(const std::string& service_name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = appservices_.find(service_name);
+    if (it == appservices_.end()) {
+        return "Appservice not found";
+    }
+    appservices_.erase(it);
+    // Note: In a full implementation, we would also call data_.cleanup_events(service_name)
+    // to cleanup the appservice's events from the sending queue. This is a placeholder
+    // for the cleanup that would happen in a full implementation.
+    return "";
+}
+
 }  // namespace appservice

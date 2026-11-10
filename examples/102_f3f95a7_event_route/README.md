@@ -6,11 +6,13 @@ Source: [`timokoesters/conduit@f3f95a7`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **/event route** | **Translated** — /event route |
+| **/event route** | **Already implemented** — GET /_matrix/federation/v1/event/{event_id} |
 
 ## Implementation details
 
-1. **/event route** — Add /event route for fetching single events
+**Already implemented** — The endpoint `GET /_matrix/federation/v1/event/{event_id}` exists in main.cpp and returns the PDU JSON.
+
+**Status:** Already implemented
 
 ## Smoke test
 

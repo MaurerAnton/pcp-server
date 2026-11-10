@@ -54,10 +54,14 @@ std::optional<std::string> extract_token(const httplib::Request& req) {
     if (v.rfind(kBearer, 0) == 0) {
       v.erase(0, kBearer.size());
       if (!v.empty()) return v;
+      // NEW in 9db0473e: empty Bearer token -> missing token error
+      return std::nullopt;  // signals missing token to caller
     }
   } else if (req.has_param("access_token")) {
     const std::string token = req.get_param_value("access_token");
     if (!token.empty()) return token;
+    // NEW in 9db0473e: empty access_token param -> missing token error
+    return std::nullopt;  // signals missing token to caller
   }
   return std::nullopt;  // TODO upstream: should be M_MISSING_TOKEN
 }

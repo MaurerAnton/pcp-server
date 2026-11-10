@@ -207,8 +207,14 @@ std::optional<std::string> federation_origin_server(
   const size_t start = pos + key.size();
   const size_t end = authorization.find_first_of(", ", start);
   if (start == end) return std::nullopt;
-  return authorization.substr(
+  std::string value = authorization.substr(
       start, end == std::string::npos ? std::string::npos : end - start);
+  // NEW in 5d8c80b1: strip surrounding quotes if present (upstream accepts
+  // both quoted and unquoted forms for all fields).
+  if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+    value = value.substr(1, value.size() - 2);
+  }
+  return value;
 }
 
 }  // namespace federation

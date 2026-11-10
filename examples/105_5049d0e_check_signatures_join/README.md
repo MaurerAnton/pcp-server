@@ -6,15 +6,20 @@ Source: [`timokoesters/conduit@5049d0e`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Check signatures on join** | **Translated** — Check signatures on join |
-| **Major membership refactor** | **Translated** — Cleaner membership |
-| **Major server_server refactor** | **Translated** — Cleaner server_server |
+| **Check signatures on join** | **Requires signature verification infrastructure** |
+| **Major membership refactor** | **Partial** — Join logic exists but signature verification missing |
 
 ## Implementation details
 
-1. **Check signatures on join** — Check signatures when joining a room
-2. **Major membership refactor** — Major refactor of membership
-3. **Major server_server refactor** — Major refactor of server_server
+This commit adds signature verification when joining rooms via federation:
+
+1. **Signature verification** — Validates event signatures using `ruma::signatures::verify_event` and `fetch_required_signing_keys`
+2. **Event ID validation** — Computes and verifies event IDs using reference hashes
+3. **Public key fetching** — Fetches required signing keys from remote servers
+
+**Status:** Requires signature verification infrastructure (not yet implemented in C++)
+
+**Our current state:** Our federation join handler (step 29/31) handles basic join logic but doesn't verify signatures.
 
 ## Smoke test
 

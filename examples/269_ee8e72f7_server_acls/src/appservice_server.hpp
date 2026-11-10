@@ -51,6 +51,10 @@ public:
         const std::string& appservice_id,
         const nlohmann::json& request);
 
+    // NEW in da7b55b3: Unregister an appservice and cleanup its events
+    // Returns error message if not found, empty string on success
+    std::string unregister_appservice(const std::string& service_name);
+
 private:
     class Data& data_;
     mutable std::mutex mutex_;

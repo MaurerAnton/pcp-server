@@ -6,15 +6,16 @@ Source: [`timokoesters/conduit@84f4ce7`](https://github.com/timokoesters/conduit
 
 | Rust change | C++ translation |
 |---|---|
-| **Membership deserializing fix** | **Translated** — Membership deserialize fix |
-| **Major rooms.rs refactor** | **Translated** — Cleaner rooms code |
-| **Utils improvements** | **Translated** — Better utils |
+| **Membership deserializing fix** | **Already implemented** — Extracts `membership` field from event content |
+| **Member event content deserialization fix** | **Already implemented** — Extracts `membership` field instead of full `MemberEventContent` |
 
 ## Implementation details
 
-1. **Membership deserializing** — Fix membership deserializing
-2. **Major rooms refactor** — Major refactor of rooms.rs
-3. **Utils improvements** — Better utils
+This commit fixes membership deserialization by extracting only the `membership` field from the event content instead of trying to deserialize the full `MemberEventContent` structure.
+
+**In C++ translation:** Our membership handling in `data.cpp` (`update_membership` function) already extracts the `membership` field directly from the event content JSON.
+
+**Status:** Already implemented
 
 ## Smoke test
 

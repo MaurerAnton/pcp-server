@@ -1,0 +1,279 @@
+name: releases
+
+# Builds every distinct example/ source tree and publishes it as a GitHub
+# Release carrying `server` and `tests` for each platform in the matrix.
+#
+# Nothing under examples/ is ever deleted. Build output is only ever removed
+# after every asset for that unit is verified present on its release with a
+# matching size -- see tools/publish_release.sh.
+#
+# Run it with dispatch first (max_units: 2) to shake out per-OS dependency
+# problems before committing to a full 214-unit run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      step_filter:
+        description: "Only build units matching this substring (e.g. 187, pusher). Empty = all."
+        required: false
+        default: ""
+      max_units:
+        description: "Cap units built this run (0 = no cap)."
+        required: false
+        default: "2"
+      publish:
+        description: "Publish to GitHub Releases (false = build + upload artifacts only)."
+        required: false
+        default: "false"
+      include_lib:
+        description: "Also ship libconduit_core.a (~66MB per unit per platform)."
+        required: false
+        default: "false"
+  push:
+    tags: ["releases/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: releases-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    name: Build manifest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate manifest and index
+        run: |
+          python3 tools/release_manifest.py --out manifest.json
+          python3 tools/render_index.py --manifest manifest.json \
+            --examples-dir examples --out releases/INDEX.md
+          python3 - <<'PY'
+          import json, os
+          m = json.load(open("manifest.json"))
+          units = m["units"]
+          flt = os.environ.get("STEP_FILTER", "").strip()
+          if flt:
+              units = [u for u in units
+                       if flt in u["unit"] or any(flt in s for s in u["steps"])]
+          cap = int(os.environ.get("MAX_UNITS", "0") or 0)
+          if cap:
+              units = units[:cap]
+          json.dump([u["unit"] for u in units], open("units.json", "w"))
+          json.dump(units, open("units-full.json", "w"), indent=2)
+          print(f"{len(units)} of {m['unit_count']} units selected")
+          PY
+        env:
+          STEP_FILTER: ${{ inputs.step_filter }}
+          MAX_UNITS: ${{ inputs.max_units }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifest
+          path: |
+            manifest.json
+            units.json
+            units-full.json
+            releases/INDEX.md
+
+  build:
+    name: ${{ matrix.platform }} shard ${{ matrix.shard }}
+    needs: manifest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        os:
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-13
+          - macos-14
+          - windows-latest
+        shard: [0, 1, 2, 3]
+        include:
+          - { os: ubuntu-24.04,     platform: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+          - { os: macos-13,         platform: macos-x86_64 }
+          - { os: macos-14,         platform: macos-aarch64 }
+          - { os: windows-latest,   platform: windows-x86_64 }
+    env:
+      INCLUDE_LIB: ${{ inputs.include_lib }}
+      RELEASE_BUILD_TYPE: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifest
+
+      - name: Select shard
+        id: sel
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os
+          units = json.load(open("units.json"))
+          shards, shard = int(os.environ["SHARDS"]), int(os.environ["SHARD"])
+          mine = [u for i, u in enumerate(units) if i % shards == shard]
+          json.dump(mine, open("mine.json", "w"))
+          print(f"shard {shard}/{shards}: {len(mine)} units")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"count={len(mine)}\n")
+          PY
+        env:
+          SHARDS: 4
+          SHARD: ${{ matrix.shard }}
+
+      - name: Install build deps (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ccache build-essential cmake ninja-build pkg-config \
+            libssl-dev zlib1g-dev libbrotli-dev librocksdb-dev
+          ccache --max-size 20G
+
+      - name: Install build deps (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install ccache ninja rocksdb openssl@3 brotli zlib pkg-config
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix openssl@3);$(brew --prefix rocksdb)" >> "$GITHUB_ENV"
+
+      - name: Install build deps (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install -y ninja
+          # RocksDB must be provided or CMake falls back to building it from
+          # source, which dominates Windows job time. Install it first:
+          #   git clone https://github.com/microsoft/vcpkg && ./vcpkg install rocksdb:x64-windows-static
+          "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ccache
+            ~/AppData/Local/ccache
+            ${{ github.workspace }}/.deps-cache
+          key: deps-${{ matrix.platform }}-${{ hashFiles('examples/**/CMakeLists.txt') }}
+          restore-keys: deps-${{ matrix.platform }}-
+
+      - name: Build units
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p stage
+          python -c 'import json;[print(u) for u in json.load(open("mine.json"))]' \
+            | while read -r unit; do
+              [ -n "$unit" ] || continue
+              echo "=== $unit ==="
+              mkdir -p "stage/$unit"
+              if tools/build_release_unit.sh "examples/$unit" "stage/$unit" \
+                   "${{ matrix.platform }}"; then
+                echo "OK $unit"
+              else
+                echo "BUILD FAILED: $unit" | tee -a "$GITHUB_STEP_SUMMARY"
+                touch "stage/$unit/.BUILD_FAILED"
+              fi
+            done
+
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.platform }} — shard ${{ matrix.shard }}"
+            echo
+            echo "| unit | assets |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for d in stage/*/; do
+            u=$(basename "$d")
+            if [ -f "$d/.BUILD_FAILED" ]; then
+              echo "| \`$u\` | **BUILD FAILED** |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| \`$u\` | $(ls -1 "$d" | wc -l) |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: assets-${{ matrix.platform }}-${{ matrix.shard }}
+          path: stage/
+          retention-days: 7
+          if-no-files-found: warn
+
+  publish:
+    name: Publish releases
+    needs: [manifest, build]
+    if: github.event_name == 'push' || inputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: incoming
+
+      - name: Collect staged assets
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p stage
+          for a in incoming/assets-*/*/; do
+            [ -d "$a" ] || continue
+            unit=$(basename "$a")
+            mkdir -p "stage/$unit"
+            find "$a" -maxdepth 1 -type f -exec mv {} "stage/$unit/" \;
+          done
+          echo "collected $(ls -1 stage | wc -l) units"
+
+      - name: Create and verify releases
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0; published=0; skipped=0
+          for d in stage/*/; do
+            unit=$(basename "$d")
+            if [ -f "$d/.BUILD_FAILED" ]; then
+              echo "::warning::skip $unit (build failed)"; skipped=$((skipped+1)); continue
+            fi
+            step="${unit%%_*}"; rest="${unit#*_}"; sha="${rest%%_*}"
+            tag="step-${step}-${sha}"
+            python3 tools/make_notes.py --unit "$unit" \
+              --manifest incoming/manifest/manifest.json --out "$d/NOTES.md"
+            if TAG="$tag" STAGE_DIR="$d" TITLE="step $step ($sha) — $unit" \
+               tools/publish_release.sh; then
+              published=$((published+1))
+            else
+              echo "::error::publish failed for $unit (assets kept for inspection)"
+              failed=$((failed+1))
+            fi
+          done
+          {
+            echo "### Releases"
+            echo
+            echo "published: $published"
+            echo "failed: $failed"
+            echo "skipped (build failed): $skipped"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failed" -eq 0 ]
