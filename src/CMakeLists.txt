@@ -25,12 +25,28 @@ set(PCP_SOURCES
   pcp/config/server.cpp
   pcp/config/sso_oidc_saml.cpp
   pcp/config/workers.cpp
+  pcp/crypto/context_factory.cpp
+  pcp/crypto/event_signing.cpp
+  pcp/crypto/keyring.cpp
+  pcp/event_auth.cpp
+  pcp/events/builder.cpp
+  pcp/events/event.cpp
+  pcp/events/helpers.cpp
+  pcp/events/internal_metadata.cpp
+  pcp/events/utils.cpp
   pcp/logging/context.cpp
   pcp/logging/logger.cpp
   pcp/logging/opentracing.cpp
   pcp/metrics/background_process_metrics.cpp
   pcp/metrics/metrics.cpp
   pcp/metrics/system_metrics.cpp
+  pcp/push/base_rules.cpp
+  pcp/push/evaluator.cpp
+  pcp/push/pushers.cpp
+  pcp/state/acl.cpp
+  pcp/state/state_handler.cpp
+  pcp/state/v1.cpp
+  pcp/state/v2.cpp
   pcp/types/rest_types.cpp
   pcp/types/sliding_sync.cpp
   pcp/types/state.cpp
@@ -54,6 +70,7 @@ set(PCP_SOURCES
   pcp/util/task_scheduler.cpp
   pcp/util/threepids.cpp
   pcp/util/wheel_timer.cpp
+  pcp/visibility.cpp
 )
 
 add_library(pcp STATIC
