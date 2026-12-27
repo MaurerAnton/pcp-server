@@ -119,7 +119,7 @@ class RestApiTest : public ::testing::Test {
     hs_->setup();
 
     router_ = std::make_shared<pcp::http::JsonResource>(
-        hs_->get_clock(), &hs_->get_config());
+        &hs_->get_clock(), &hs_->get_config());
 
     // Регистрируем все группы REST-сервлетов Synapse на едином JsonResource.
     pcp::rest::client::register_auth_account_servlets(*hs_, *router_);

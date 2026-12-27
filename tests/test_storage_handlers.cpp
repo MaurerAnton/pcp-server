@@ -992,10 +992,10 @@ TEST_F(StorageHandlersFixture, ReceiptsTypingPresencePushersFiltersTagsPushRules
   // 8. Правила push-уведомлений и set_rule_attr.
   store_->push_rules->add_push_rule(
       alice.user_id, "global/override/custom_hello", /*priority_class=*/5,
-      {Json{{"kind", "event_match"},
-            {"key", "content.body"},
-            {"pattern", "hello"}}},
-      {Json("notify")});
+      std::vector<Json>{Json{{"kind", "event_match"},
+                             {"key", "content.body"},
+                             {"pattern", "hello"}}},
+      std::vector<Json>{Json("notify")});
   const Json rules =
       hs_->get_push_rules_handler()->push_rules_for_user(alice.requester.user());
   ASSERT_TRUE(rules.contains("global"));
@@ -1216,8 +1216,8 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
       kate.user_id, std::optional<std::string>("Kate"), std::nullopt);
   store_->user_directory->update_profile_in_user_dir(
       leo.user_id, std::optional<std::string>("Leo"), std::nullopt);
-  store_->user_directory->add_users_in_public_rooms(room_id,
-                                                    {kate.user_id, leo.user_id});
+  store_->user_directory->add_users_in_public_rooms(
+      room_id, std::vector<std::string>{kate.user_id, leo.user_id});
 
   const auto dir_res = hs_->get_user_directory_handler()->search_users(
       leo.user_id, "Kate", 10);

@@ -250,7 +250,7 @@ struct WorkerFederationAdaptersHolder {
 
   explicit WorkerFederationAdaptersHolder(HomeServer& hs)
       : store(std::make_shared<pcp::federation::DataStoreFederationServerAdapter>(
-            *hs.get_datastore(), *hs.get_storage_controllers())),
+            *hs.get_datastore(), hs.get_storage_controllers()->state.get())),
         media(std::make_shared<WorkerFederationMediaAdapter>(hs)) {}
 };
 

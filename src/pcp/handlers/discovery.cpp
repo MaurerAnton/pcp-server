@@ -404,7 +404,7 @@ RoomListHandler::RoomListHandler(Dependencies deps)
 
   generate_room_entry_cache_ = std::make_unique<
       pcp::util::caches::LruCache<std::string, std::optional<pcp::Json>>>(
-      /*max_size=*/10000, "generate_room_entry");
+      /*max_size=*/10000, *clock_, "generate_room_entry");
 }
 
 RoomListHandler::~RoomListHandler() { alive_->store(false); }

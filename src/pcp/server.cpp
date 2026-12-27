@@ -4959,7 +4959,7 @@ HomeServer::get_federation_server() {
     if (!adapters_->federation_server_store) {
       adapters_->federation_server_store =
           std::make_shared<federation::DataStoreFederationServerAdapter>(
-              *get_datastore(), *get_storage_controllers());
+              *get_datastore(), get_storage_controllers()->state.get());
     }
 
     federation::FederationServer::Dependencies deps;
@@ -5077,7 +5077,7 @@ HomeServer::get_federation_authenticator() {
         if (!adapters_->federation_server_store) {
           adapters_->federation_server_store =
               std::make_shared<federation::DataStoreFederationServerAdapter>(
-                  *get_datastore(), *get_storage_controllers());
+                  *get_datastore(), get_storage_controllers()->state.get());
         }
         federation::Authenticator::Dependencies deps;
         deps.config = config_.get();
@@ -5105,7 +5105,7 @@ HomeServer::get_federation_transport_server() {
         if (!adapters_->federation_server_store) {
           adapters_->federation_server_store =
               std::make_shared<federation::DataStoreFederationServerAdapter>(
-                  *get_datastore(), *get_storage_controllers());
+                  *get_datastore(), get_storage_controllers()->state.get());
         }
         if (!adapters_->federation_media_repo) {
           adapters_->federation_media_repo =
@@ -6574,11 +6574,11 @@ HomeServer::get_pagination_handler() {
     deps.hooks.acquire_multi_read_write_lock =
         [this](const std::vector<std::pair<std::string, std::string>>& locks,
                bool write) {
-          auto guards =
-              std::make_shared<std::vector<storage::main::ScopedLock>>(
+          auto guard =
+              std::make_shared<storage::main::MultiLockGuard>(
                   get_worker_locks_handler()->acquire_multi_read_write_lock(
                       locks, write));
-          return std::shared_ptr<void>(guards, guards.get());
+          return std::shared_ptr<void>(guard, guard.get());
         };
     deps.hooks.run_background_process = [this](const std::string& desc,
                                                std::function<void()> task) {
