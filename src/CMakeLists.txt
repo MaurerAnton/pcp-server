@@ -34,15 +34,26 @@ set(PCP_SOURCES
   pcp/events/helpers.cpp
   pcp/events/internal_metadata.cpp
   pcp/events/utils.cpp
+  pcp/http/client.cpp
+  pcp/http/matrixfederationclient.cpp
+  pcp/http/server.cpp
+  pcp/http/servlet.cpp
+  pcp/http/site.cpp
   pcp/logging/context.cpp
   pcp/logging/logger.cpp
   pcp/logging/opentracing.cpp
   pcp/metrics/background_process_metrics.cpp
   pcp/metrics/metrics.cpp
   pcp/metrics/system_metrics.cpp
+  pcp/notifier.cpp
   pcp/push/base_rules.cpp
   pcp/push/evaluator.cpp
   pcp/push/pushers.cpp
+  pcp/replication/http/base.cpp
+  pcp/replication/http/endpoints.cpp
+  pcp/replication/tcp/handler.cpp
+  pcp/replication/tcp/protocol.cpp
+  pcp/replication/tcp/streams.cpp
   pcp/state/acl.cpp
   pcp/state/state_handler.cpp
   pcp/state/v1.cpp
@@ -90,6 +101,7 @@ set(PCP_SOURCES
   pcp/storage/types.cpp
   pcp/storage/util/id_generators.cpp
   pcp/storage/util/sequence.cpp
+  pcp/streams/events.cpp
   pcp/types/rest_types.cpp
   pcp/types/sliding_sync.cpp
   pcp/types/state.cpp
