@@ -464,6 +464,7 @@ class Stream {
   std::string local_instance_name_;
   UpdateFunction update_function_;
   Token last_token_ = 0;
+  bool initialized_ = false;
 };
 
 // Базовый класс потоков, опирающихся на AbstractStreamIdGenerator (_StreamFromIdGen).

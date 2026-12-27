@@ -1834,7 +1834,7 @@ pcp::util::TaskResult PaginationHandler::_shutdown_and_purge_room(
   auto update_result = [this, task_id = task.id](const pcp::Json& result) {
     if (task_scheduler_) {
       (void)task_scheduler_->update_task(
-          task_id, std::nullopt, std::nullopt, result, std::nullopt);
+          task_id, std::nullopt, std::nullopt, std::optional<pcp::Json>(result), std::nullopt);
     }
   };
 

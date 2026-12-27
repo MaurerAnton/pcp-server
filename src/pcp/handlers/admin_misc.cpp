@@ -3065,7 +3065,7 @@ void ServerAnnouncementsHandler::_reconcile_room(
       if (profile_differs && update_membership_) {
         update_membership_(requester_, requester_.user(), *room_id,
                            std::string(Membership::JOIN), /*ratelimit=*/false,
-                           join_profile);
+                           std::optional<pcp::Json>(join_profile));
       }
       continue;
     }
@@ -3854,7 +3854,7 @@ pcp::Json MatrixRtcLiveKitHandler::_request_token(
     return federation_client_->send_direct_request(
         "POST", destination, stable_path,
         /*args=*/std::nullopt,
-        /*json_body=*/content,
+        /*json_body=*/std::optional<pcp::Json>(content),
         /*timeout_ms=*/30'000);
   } catch (const HttpResponseException& e) {
     if (!pcp::http::is_unknown_endpoint(e)) {

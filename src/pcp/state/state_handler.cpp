@@ -1499,7 +1499,7 @@ std::optional<std::string> StateHandler::annotate_event_with_state(
   if (known_events != nullptr) {
     const auto ev_it = known_events->find(replaces);
     if (ev_it != known_events->end() && ev_it->second) {
-      event.unsigned_data().set_prev_content(ev_it->second->content());
+      event.unsigned_data().set_prev_content(std::optional<pcp::Json>(ev_it->second->content()));
       event.unsigned_data().set_prev_sender(ev_it->second->sender());
     }
   }

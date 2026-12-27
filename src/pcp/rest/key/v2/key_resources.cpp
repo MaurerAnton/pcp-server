@@ -64,7 +64,7 @@ class RemoteKeyFederationHttpAdapter final
       throw pcp::crypto::KeyLookupError(
           "Federation HTTP client is not available");
     }
-    return client_->post_json(destination, path, data);
+    return client_->post_json(destination, path, std::optional<pcp::Json>(data));
   }
 
  private:

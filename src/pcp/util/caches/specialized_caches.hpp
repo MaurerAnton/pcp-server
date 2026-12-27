@@ -1658,7 +1658,7 @@ class TtlCache {
     if (metrics_) {
       metrics_->inc_hits();
     }
-    return it->second->value;
+    return std::optional<pcp::Json>(it->second->value);
   }
 
   V get_or(const K& key, const V& default_value) {

@@ -1120,7 +1120,7 @@ UserDirectoryBackgroundUpdateStore::get_event_content_for_user_dir(
   if (it == parsed.end() || !it->is_object()) {
     return pcp::Json::object();
   }
-  return *it;
+  return std::optional<pcp::Json>(*it);
 }
 
 int64_t UserDirectoryBackgroundUpdateStore::populate_user_directory_createtables(

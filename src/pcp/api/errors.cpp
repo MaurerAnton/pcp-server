@@ -975,6 +975,7 @@ pcp::Json UnstableSpecAuthError::error_dict(const ErrorFormatOptions& options) c
       extra[it.key()] = it.value();
     }
   }
+  // Upstream Synapse: errcode всегда = previous_errcode, а новый код идёт в org.matrix.msc3848.unstable.errcode.
   return cs_error(msg, previous_errcode, extra);
 }
 

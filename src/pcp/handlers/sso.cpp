@@ -1712,7 +1712,7 @@ std::optional<pcp::Json> SsoHandler::get_sso_extra_attributes(
   if (it == sso_login_extra_attributes_.end() || now_ms >= it->second.expires_ts_ms) {
     return std::nullopt;
   }
-  return it->second.attributes;
+  return std::optional<pcp::Json>(it->second.attributes);
 }
 
 std::optional<pcp::Json> SsoHandler::consume_sso_extra_attributes(

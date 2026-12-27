@@ -511,7 +511,7 @@ pcp::Json TransportLayerClient::send_transaction(
       transaction.destination,
       path,
       /*args=*/std::nullopt,
-      json_data,
+      std::optional<pcp::Json>(json_data),
       std::move(json_data_callback),
       /*long_retries=*/true,
       /*timeout_ms=*/std::nullopt,
@@ -588,7 +588,7 @@ SendJoinResponse TransportLayerClient::send_join_v1(
       path,
       parser,
       /*args=*/std::nullopt,
-      content);
+      std::optional<pcp::Json>(content));
 }
 
 SendJoinResponse TransportLayerClient::send_join_v2(
@@ -608,7 +608,7 @@ SendJoinResponse TransportLayerClient::send_join_v2(
       path,
       parser,
       query_params,
-      content);
+      std::optional<pcp::Json>(content));
 }
 
 std::pair<int, pcp::Json> TransportLayerClient::send_leave_v1(
@@ -623,7 +623,7 @@ std::pair<int, pcp::Json> TransportLayerClient::send_leave_v1(
       path,
       parser,
       /*args=*/std::nullopt,
-      content,
+      std::optional<pcp::Json>(content),
       /*json_data_callback=*/{},
       /*long_retries=*/false,
       /*timeout_ms=*/std::nullopt,
@@ -640,7 +640,7 @@ pcp::Json TransportLayerClient::send_leave_v2(
       destination,
       path,
       /*args=*/std::nullopt,
-      content,
+      std::optional<pcp::Json>(content),
       /*json_data_callback=*/{},
       /*long_retries=*/false,
       /*timeout_ms=*/std::nullopt,
@@ -653,7 +653,7 @@ pcp::Json TransportLayerClient::send_knock_v1(
     const std::string& event_id,
     const pcp::Json& content) {
   const std::string path = create_v1_path("/send_knock/%s/%s", {room_id, event_id});
-  return client_->put_json(destination, path, /*args=*/std::nullopt, content);
+  return client_->put_json(destination, path, /*args=*/std::nullopt, std::optional<pcp::Json>(content));
 }
 
 std::pair<int, pcp::Json> TransportLayerClient::send_invite_v1(
@@ -668,7 +668,7 @@ std::pair<int, pcp::Json> TransportLayerClient::send_invite_v1(
       path,
       parser,
       /*args=*/std::nullopt,
-      content,
+      std::optional<pcp::Json>(content),
       /*json_data_callback=*/{},
       /*long_retries=*/false,
       /*timeout_ms=*/std::nullopt,
@@ -685,7 +685,7 @@ pcp::Json TransportLayerClient::send_invite_v2(
       destination,
       path,
       /*args=*/std::nullopt,
-      content,
+      std::optional<pcp::Json>(content),
       /*json_data_callback=*/{},
       /*long_retries=*/false,
       /*timeout_ms=*/std::nullopt,
@@ -778,7 +778,7 @@ pcp::Json TransportLayerClient::exchange_third_party_invite(
     const pcp::Json& event_dict) {
   const std::string path =
       create_v1_path("/exchange_third_party_invite/%s", {room_id});
-  return client_->put_json(destination, path, /*args=*/std::nullopt, event_dict);
+  return client_->put_json(destination, path, /*args=*/std::nullopt, std::optional<pcp::Json>(event_dict));
 }
 
 pcp::Json TransportLayerClient::send_bind_callback(
@@ -789,7 +789,7 @@ pcp::Json TransportLayerClient::send_bind_callback(
   return client_->post_json(
       destination,
       path,
-      bind_payload,
+      std::optional<pcp::Json>(bind_payload),
       /*long_retries=*/false,
       timeout_ms,
       /*ignore_backoff=*/false);
@@ -810,7 +810,7 @@ pcp::Json TransportLayerClient::query_client_keys(
   return client_->post_json(
       destination,
       path,
-      query_content,
+      std::optional<pcp::Json>(query_content),
       /*long_retries=*/false,
       timeout_ms);
 }

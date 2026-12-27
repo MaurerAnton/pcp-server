@@ -1662,7 +1662,7 @@ std::optional<pcp::Json> SsoAuthChecker::check_auth(
   const auto it = completed.find(std::string(pcp::api::LoginType::SSO));
   if (it != completed.end() && !it->second.is_null() &&
       !(it->second.is_boolean() && !it->second.get<bool>())) {
-    return it->second;
+    return std::optional<pcp::Json>(it->second);
   }
 
   throw pcp::api::LoginError(

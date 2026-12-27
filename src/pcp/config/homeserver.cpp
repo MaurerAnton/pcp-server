@@ -1591,7 +1591,7 @@ std::optional<pcp::Json> HomeServerConfig::read_config_key(
     }
     current = &(*it);
   }
-  return *current;
+  return std::optional<pcp::Json>(*current);
 }
 
 std::optional<std::string> HomeServerConfig::read_config_key_string(

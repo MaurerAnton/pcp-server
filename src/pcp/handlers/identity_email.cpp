@@ -661,7 +661,7 @@ bool IdentityHandler::try_unbind_threepid_with_id_server(
             /*destination=*/std::nullopt,
             "POST",
             url_path,
-            content,
+            std::optional<pcp::Json>(content),
             /*destination_is=*/id_server);
     if (!auth_headers.empty()) {
       headers["Authorization"] = auth_headers;

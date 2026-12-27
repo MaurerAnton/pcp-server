@@ -537,7 +537,7 @@ TEST(CryptoEventSigningTest, XMatrixFederationRequestSigning) {
   // 2. Запрос PUT с JSON-телом content.
   const Json body = {{"pdus", Json::array()}, {"edus", Json::array()}};
   const std::string put_header = cr::sign_federation_request(
-      origin, key, "PUT", "/_matrix/federation/v1/send/txn42", destination, body);
+      origin, key, "PUT", "/_matrix/federation/v1/send/txn42", destination, std::optional<Json>(body));
   const auto put_sig = extract_x_matrix_param(put_header, "sig");
   ASSERT_TRUE(put_sig.has_value());
 

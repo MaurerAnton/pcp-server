@@ -620,6 +620,7 @@ Stream::Stream(std::string local_instance_name, UpdateFunction update_function)
 
 void Stream::init_last_token() {
   last_token_ = current_token(local_instance_name_);
+  initialized_ = true;
 }
 
 bool Stream::can_discard_position(const std::string& instance_name,
@@ -636,6 +637,9 @@ void Stream::discard_updates_and_advance() {
 }
 
 StreamUpdateResult Stream::get_updates() {
+  if (!initialized_) {
+    init_last_token();
+  }
   Token cur = current_token(local_instance_name_);
 
   // Если минимальная локальная позиция <= last_token_, новых локальных записей нет.
@@ -1013,7 +1017,7 @@ ParsedStreamRow PresenceStream::parse_row(const StreamRow& row) const {
 PresenceFederationStream::PresenceFederationStream(const StreamRuntime& runtime)
     : Stream(runtime.instance_name(), runtime.presence_federation_updates_fn),
       current_token_fn_(runtime.presence_federation_token_fn) {
-  init_last_token();
+  // Ленивая инициализация в Stream::get_updates() разрывает цикл presence_handler -> replication_streams -> presence_handler.
 }
 
 Token PresenceFederationStream::current_token(

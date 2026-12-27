@@ -505,7 +505,7 @@ std::optional<pcp::Json> StateWorkerStore::get_room_predecessor(
   if (it == content.end() || !it->is_object()) {
     return std::nullopt;
   }
-  return *it;
+  return std::optional<pcp::Json>(*it);
 }
 
 pcp::events::EventPtr StateWorkerStore::get_create_event_for_room(

@@ -2906,7 +2906,7 @@ std::vector<pcp::events::EventPtr> StreamWorkerStore::get_events_as_list(
               }
               const auto it = prev_map.find(*replaces);
               if (it != prev_map.end() && it->second) {
-                ev->unsigned_data().set_prev_content(it->second->content());
+                ev->unsigned_data().set_prev_content(std::optional<pcp::Json>(it->second->content()));
                 ev->unsigned_data().set_prev_sender(it->second->sender());
               }
             }

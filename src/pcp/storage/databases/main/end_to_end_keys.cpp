@@ -1792,7 +1792,7 @@ std::optional<pcp::Json> EndToEndKeyWorkerStore::get_e2e_cross_signing_key(
   if (key_it == user_it->second->end()) {
     return std::nullopt;
   }
-  return key_it->second;
+  return std::optional<pcp::Json>(key_it->second);
 }
 
 std::map<std::string, std::optional<std::map<std::string, pcp::Json>>>

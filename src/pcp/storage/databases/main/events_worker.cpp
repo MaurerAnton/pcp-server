@@ -865,7 +865,7 @@ std::vector<pcp::events::EventPtr> EventsWorkerStore::get_events_as_list(
                                     /*allow_rejected=*/false,
                                     /*allow_none=*/true);
         if (prev != nullptr) {
-          event->unsigned_data().set_prev_content(prev->content());
+          event->unsigned_data().set_prev_content(std::optional<pcp::Json>(prev->content()));
           event->unsigned_data().set_prev_sender(prev->sender());
         }
       }

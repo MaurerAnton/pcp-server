@@ -692,7 +692,7 @@ pcp::http::ServletResult RoomStateEventRestServlet::on_PUT(
           /*txn_id=*/std::nullopt,
           /*remote_room_hosts=*/{},
           /*third_party_signed=*/std::nullopt,
-          /*ratelimit=*/true, content,
+          /*ratelimit=*/true, std::optional<pcp::Json>(content),
           /*new_room=*/false,
           /*require_consent=*/true,
           /*outlier=*/false,
@@ -1019,7 +1019,7 @@ std::pair<int, pcp::Json> JoinRoomAliasServlet::do_request(
       requester, requester.user(), room_id,
       std::string(pcp::api::Membership::JOIN), txn_id,
       resolved_hosts.value_or(std::vector<std::string>{}), third_party_signed,
-      /*ratelimit=*/true, content);
+      /*ratelimit=*/true, std::optional<pcp::Json>(content));
   (void)event_id;
   (void)stream_id;
 

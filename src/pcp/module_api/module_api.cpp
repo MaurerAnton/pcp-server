@@ -1114,7 +1114,7 @@ ThirdPartyEventRulesModuleApiCallbacks::check_event_allowed(
         }
       } else if (const auto* replacement = std::get_if<pcp::Json>(&res)) {
         if (replacement->is_object()) {
-          return {true, *replacement};
+          return {true, std::optional<pcp::Json>(*replacement)};
         }
         if (replacement->is_boolean() && !replacement->get<bool>()) {
           return {false, std::nullopt};

@@ -1440,7 +1440,7 @@ std::optional<pcp::Json> EventBase::membership_value() const {
   if (it == common_fields_->content.end()) {
     return std::nullopt;
   }
-  return *it;
+  return std::optional<pcp::Json>(*it);
 }
 
 std::vector<std::string> EventBase::prev_event_ids() const {
@@ -1486,13 +1486,13 @@ std::optional<pcp::Json> EventBase::redacts_json() const {
     if (it == common_fields_->content.end()) {
       return std::nullopt;
     }
-    return *it;
+    return std::optional<pcp::Json>(*it);
   }
   const auto it = common_fields_->other_fields.find(std::string(redaction_field::REDACTS));
   if (it == common_fields_->other_fields.end()) {
     return std::nullopt;
   }
-  return it->second;
+  return std::optional<pcp::Json>(it->second);
 }
 
 std::optional<std::string> EventBase::redacts() const {
@@ -1613,7 +1613,7 @@ std::optional<pcp::Json> EventBase::relates_to() const {
   if (it == common_fields_->content.end() || !it->is_object()) {
     return std::nullopt;
   }
-  return *it;
+  return std::optional<pcp::Json>(*it);
 }
 
 std::optional<pcp::util::Duration> EventBase::sticky_duration() const {
@@ -1678,7 +1678,7 @@ std::optional<pcp::Json> EventBase::get(std::string_view key) const {
   if (it == dict.end()) {
     return std::nullopt;
   }
-  return *it;
+  return std::optional<pcp::Json>(*it);
 }
 
 pcp::Json EventBase::get(std::string_view key, pcp::Json default_value) const {

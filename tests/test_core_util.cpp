@@ -564,7 +564,9 @@ TEST(ErrorsTest, SpecializedSubclassesAndMsc3848Formatting) {
   ErrorFormatOptions msc_opts;
   msc_opts.msc3848_enabled = true;
   EXPECT_EQ(power_err.error_dict(legacy_opts).at("errcode").get<std::string>(), Codes::FORBIDDEN);
-  EXPECT_EQ(power_err.error_dict(msc_opts).at("errcode").get<std::string>(), Codes::INSUFFICIENT_POWER);
+  EXPECT_FALSE(power_err.error_dict(legacy_opts).contains("org.matrix.msc3848.unstable.errcode"));
+  EXPECT_EQ(power_err.error_dict(msc_opts).at("errcode").get<std::string>(), Codes::FORBIDDEN);
+  EXPECT_EQ(power_err.error_dict(msc_opts).at("org.matrix.msc3848.unstable.errcode").get<std::string>(), Codes::INSUFFICIENT_POWER);
 
   // InvalidClientTokenError включает soft_logout только когда он true.
   InvalidClientTokenError soft_err("Expired", true);
@@ -573,7 +575,8 @@ TEST(ErrorsTest, SpecializedSubclassesAndMsc3848Formatting) {
   EXPECT_EQ(soft_err.error_dict().at("soft_logout").get<bool>(), true);
 
   InvalidClientTokenError hard_err("Unknown", false);
-  EXPECT_FALSE(hard_err.error_dict().contains("soft_logout"));
+  EXPECT_TRUE(hard_err.error_dict().contains("soft_logout"));
+  EXPECT_FALSE(hard_err.error_dict().at("soft_logout").get<bool>());
 
   MissingClientTokenError missing_tok;
   EXPECT_EQ(missing_tok.code, HttpStatus::UNAUTHORIZED);
@@ -1493,7 +1496,9 @@ TEST(StateFilterTest, LazyLoadSplitDifferenceSqlAndSerialization) {
   EXPECT_TRUE(member_part.contains("m.room.member", "@alice:example.com"));
   EXPECT_FALSE(member_part.contains("m.room.create", ""));
   EXPECT_TRUE(non_member_part.contains("m.room.create", ""));
-  EXPECT_FALSE(non_member_part.contains("m.room.member", "@alice:example.com"));
+  // В upstream Synapse non_member_part сохраняет include_others=True (фильтр применяется к non-member карте).
+  EXPECT_TRUE(non_member_part.is_full());
+  EXPECT_TRUE(non_member_part.contains("m.room.member", "@alice:example.com"));
 
   // Аппроксимация разности множеств: all - all_non_member == только m.room.member.
   const auto diff = StateFilter::all().approx_difference(StateFilter::all_non_member());

@@ -658,7 +658,7 @@ class FederationKeyHttpClientAdapter final
   pcp::Json post_json(const std::string& destination,
                       const std::string& path,
                       const pcp::Json& data) override {
-    return client_->post_json(destination, path, data);
+    return client_->post_json(destination, path, std::optional<pcp::Json>(data));
   }
 
  private:
@@ -6673,7 +6673,7 @@ HomeServer::get_delayed_events_handler() {
                   /*remote_room_hosts=*/{},
                   /*third_party_signed=*/std::nullopt,
                   /*ratelimit=*/true,
-                  content,
+                  std::optional<pcp::Json>(content),
                   /*new_room=*/false,
                   /*require_consent=*/true,
                   /*outlier=*/false,
@@ -7770,7 +7770,7 @@ HomeServer::get_server_announcements_handler() {
                               return std::get<0>(
                                   get_room_creation_handler()->create_room(
                                       requester, room_cfg, ratelimit,
-                                      creator_join_profile,
+                                      std::optional<pcp::Json>(creator_join_profile),
                                       ignore_forced_encryption));
                             };
                         deps.update_membership =
