@@ -8,6 +8,7 @@ set(PCP_SOURCES
   pcp/api/ratelimiting.cpp
   pcp/api/room_versions.cpp
   pcp/api/urls.cpp
+  pcp/appservice/appservice.cpp
   pcp/config/api_ratelimit.cpp
   pcp/config/auth.cpp
   pcp/config/base.cpp
@@ -34,6 +35,10 @@ set(PCP_SOURCES
   pcp/events/helpers.cpp
   pcp/events/internal_metadata.cpp
   pcp/events/utils.cpp
+  pcp/federation/federation_base.cpp
+  pcp/federation/federation_client.cpp
+  pcp/federation/federation_server.cpp
+  pcp/federation/sender.cpp
   pcp/http/client.cpp
   pcp/http/matrixfederationclient.cpp
   pcp/http/server.cpp
@@ -42,9 +47,13 @@ set(PCP_SOURCES
   pcp/logging/context.cpp
   pcp/logging/logger.cpp
   pcp/logging/opentracing.cpp
+  pcp/media/media_repository.cpp
+  pcp/media/media_storage.cpp
+  pcp/media/thumbnailer.cpp
   pcp/metrics/background_process_metrics.cpp
   pcp/metrics/metrics.cpp
   pcp/metrics/system_metrics.cpp
+  pcp/module_api/module_api.cpp
   pcp/notifier.cpp
   pcp/push/base_rules.cpp
   pcp/push/evaluator.cpp
@@ -54,6 +63,7 @@ set(PCP_SOURCES
   pcp/replication/tcp/handler.cpp
   pcp/replication/tcp/protocol.cpp
   pcp/replication/tcp/streams.cpp
+  pcp/server_notices/server_notices.cpp
   pcp/state/acl.cpp
   pcp/state/state_handler.cpp
   pcp/state/v1.cpp
