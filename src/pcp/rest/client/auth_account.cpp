@@ -512,26 +512,6 @@ std::vector<pcp::http::CompiledRoutePattern> client_patterns(
   return {pcp::http::CompiledRoutePattern(std::move(pattern_str))};
 }
 
-void set_timeline_upper_limit(pcp::Json& filter_json,
-                              std::int64_t filter_timeline_limit) {
-  if (filter_timeline_limit < 0 || !filter_json.is_object()) {
-    return;
-  }
-  auto room_it = filter_json.find("room");
-  if (room_it == filter_json.end() || !room_it->is_object()) {
-    return;
-  }
-  auto timeline_it = room_it->find("timeline");
-  if (timeline_it == room_it->end() || !timeline_it->is_object()) {
-    return;
-  }
-  auto limit_it = timeline_it->find("limit");
-  if (limit_it != timeline_it->end() && limit_it->is_number_integer()) {
-    const std::int64_t cur = limit_it->get<std::int64_t>();
-    *limit_it = std::min(cur, filter_timeline_limit);
-  }
-}
-
 bool check_3pid_allowed(HomeServer& hs,
                         const std::string& medium,
                         const std::string& address,

@@ -3048,61 +3048,6 @@ void RoomForgetterHandler::_handle_deltas(
 // Свободные функции restricted join (room_member.py:2549-2611)
 // ============================================================================
 
-std::vector<std::string> get_users_which_can_issue_invite(
-    const pcp::types::StateMap<pcp::events::EventPtr>& auth_events) {
-  const std::int64_t invite_level =
-      pcp::get_named_level(auth_events, "invite", 0);
-  const std::int64_t users_default_level =
-      pcp::get_named_level(auth_events, "users_default", 0);
-  const auto power_level_event = pcp::get_power_level_event(auth_events);
-
-  pcp::Json users = pcp::Json::object();
-  if (power_level_event && power_level_event->content().is_object()) {
-    const auto it = power_level_event->content().find("users");
-    if (it != power_level_event->content().end() && it->is_object()) {
-      users = *it;
-    }
-  }
-
-  const auto create_it = auth_events.find(
-      {std::string(pcp::api::EventTypes::Create), std::string("")});
-  if (create_it == auth_events.end() || !create_it->second) {
-    return {};
-  }
-  const auto& create_event = create_it->second;
-
-  std::vector<std::string> result;
-  for (const auto& [key, event] : auth_events) {
-    const auto& [event_type, state_key] = key;
-    if (event_type != pcp::api::EventTypes::Member) {
-      continue;
-    }
-    if (!event) {
-      continue;
-    }
-    if (event->membership() != pcp::api::Membership::JOIN) {
-      continue;
-    }
-
-    if (create_event->room_version().msc4289_creator_power_enabled &&
-        pcp::events::is_creator(*create_event, state_key)) {
-      result.push_back(state_key);
-      continue;
-    }
-
-    std::int64_t user_level = users_default_level;
-    if (users.is_object() && users.contains(state_key) &&
-        users[state_key].is_number_integer()) {
-      user_level = users[state_key].get<std::int64_t>();
-    }
-    if (user_level >= invite_level) {
-      result.push_back(state_key);
-    }
-  }
-
-  return result;
-}
-
 std::set<std::string> get_servers_from_users(
     const std::vector<std::string>& users) {
   std::set<std::string> servers;
