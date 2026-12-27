@@ -8,6 +8,12 @@ set(PCP_SOURCES
   pcp/api/ratelimiting.cpp
   pcp/api/room_versions.cpp
   pcp/api/urls.cpp
+  pcp/app/admin_cmd.cpp
+  pcp/app/app_base.cpp
+  pcp/app/complement_fork_starter.cpp
+  pcp/app/generic_worker.cpp
+  pcp/app/homeserver.cpp
+  pcp/app/phone_stats_home.cpp
   pcp/appservice/appservice.cpp
   pcp/config/api_ratelimit.cpp
   pcp/config/auth.cpp
@@ -100,6 +106,18 @@ set(PCP_SOURCES
   pcp/rest/key/v2/key_resources.cpp
   pcp/rest/media/media_resources.cpp
   pcp/rest/synapse_extra.cpp
+  pcp/scripts/export_signing_key.cpp
+  pcp/scripts/generate_config.cpp
+  pcp/scripts/generate_log_config.cpp
+  pcp/scripts/generate_signing_key.cpp
+  pcp/scripts/generate_workers_map.cpp
+  pcp/scripts/hash_password.cpp
+  pcp/scripts/move_remote_media_to_new_store.cpp
+  pcp/scripts/port_db.cpp
+  pcp/scripts/register_new_matrix_user.cpp
+  pcp/scripts/review_recent_signups.cpp
+  pcp/scripts/synctl.cpp
+  pcp/scripts/update_synapse_database.cpp
   pcp/server.cpp
   pcp/server_notices/server_notices.cpp
   pcp/state/acl.cpp
