@@ -64,7 +64,7 @@ void validate_user_id_array(const pcp::Json& value, const std::string& path) {
           path + "[" + std::to_string(i) + "] is not of type 'string'");
     }
     const auto& s = elem.get_ref<const std::string&>();
-    if (!matrix_user_id_validator(s)) {
+    if (!matrix_user_id_validator(std::string_view(s))) {
       throw_filter_validation_error(
           "'" + s + "' is not a 'matrix_user_id' at " + path + "[" +
           std::to_string(i) + "]");
@@ -83,7 +83,7 @@ void validate_room_id_array(const pcp::Json& value, const std::string& path) {
           path + "[" + std::to_string(i) + "] is not of type 'string'");
     }
     const auto& s = elem.get_ref<const std::string&>();
-    if (!matrix_room_id_validator(s)) {
+    if (!matrix_room_id_validator(std::string_view(s))) {
       throw_filter_validation_error(
           "'" + s + "' is not a 'matrix_room_id' at " + path + "[" +
           std::to_string(i) + "]");
@@ -452,7 +452,7 @@ bool matrix_user_id_validator(const pcp::Json& value) noexcept {
   if (!value.is_string()) {
     return false;
   }
-  return matrix_user_id_validator(value.get_ref<const std::string&>());
+  return matrix_user_id_validator(std::string_view(value.get_ref<const std::string&>()));
 }
 
 bool matrix_room_id_validator(std::string_view room_id) noexcept {
@@ -477,7 +477,7 @@ bool matrix_room_id_validator(const pcp::Json& value) noexcept {
   if (!value.is_string()) {
     return false;
   }
-  return matrix_room_id_validator(value.get_ref<const std::string&>());
+  return matrix_room_id_validator(std::string_view(value.get_ref<const std::string&>()));
 }
 
 bool matches_wildcard(
@@ -486,7 +486,7 @@ bool matches_wildcard(
   if (!actual_value.has_value()) {
     return false;
   }
-  return matches_wildcard(*actual_value, filter_value);
+  return matches_wildcard(std::string_view(*actual_value), filter_value);
 }
 
 bool matches_wildcard(
@@ -1398,7 +1398,7 @@ StateFilterConfig FilterCollection::state_filter_config() const {
   for (const auto& t : *room_state_filter_.types()) {
     bool excluded = false;
     for (const auto& nt : room_state_filter_.not_types()) {
-      if (matches_wildcard(t, nt)) {
+      if (matches_wildcard(std::string_view(t), std::string_view(nt))) {
         excluded = true;
         break;
       }
