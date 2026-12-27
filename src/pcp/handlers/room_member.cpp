@@ -5,6 +5,7 @@
 // synapse/handlers/state_deltas.py Matrix Synapse v1.167.1 в C++23).
 
 #include "pcp/handlers/room_member.hpp"
+#include "pcp/handlers/profile_account_data.hpp"
 
 #include "pcp/api/constants.hpp"
 #include "pcp/api/errors.hpp"
@@ -2998,7 +2999,7 @@ void RoomForgetterHandler::_unsafe_process() {
 
     // Публикуем текущую позицию обработки в Prometheus.
     pcp::metrics::event_processing_positions()
-        .labels({"room_forgetter", server_name_})
+        .labels(pcp::metrics::LabelValues{"room_forgetter", server_name_})
         .set(static_cast<double>(max_pos));
 
     store_->roommember->update_room_forgetter_stream_pos(max_pos);

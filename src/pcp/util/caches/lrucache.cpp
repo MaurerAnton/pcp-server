@@ -506,7 +506,7 @@ void CacheMetric::collect() {
       for (EvictionReason reason :
            {EvictionReason::Size, EvictionReason::Time, EvictionReason::Invalidation}) {
         reg->response_cache_evicted_gauge()
-            .labels({cache_name_, std::string(eviction_reason_name(reason)), server_name_})
+            .labels(pcp::metrics::LabelValues{cache_name_, std::string(eviction_reason_name(reason)), server_name_})
             .set(static_cast<double>(evictions(reason)));
       }
       reg->response_cache_total_gauge()
@@ -518,7 +518,7 @@ void CacheMetric::collect() {
       for (EvictionReason reason :
            {EvictionReason::Size, EvictionReason::Time, EvictionReason::Invalidation}) {
         reg->cache_evicted_gauge()
-            .labels({cache_name_, std::string(eviction_reason_name(reason)), server_name_})
+            .labels(pcp::metrics::LabelValues{cache_name_, std::string(eviction_reason_name(reason)), server_name_})
             .set(static_cast<double>(evictions(reason)));
       }
       reg->cache_total_gauge()

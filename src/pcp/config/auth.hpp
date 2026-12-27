@@ -167,17 +167,8 @@ class JwtConfig : public Config {
 using JWTConfig = JwtConfig;
 
 // ============================================================================
-// Хелпер мемоизированного чтения секретов и MasConfig (synapse/config/mas.py)
+// MasConfigModel и MasConfig (synapse/config/mas.py)
 // ============================================================================
-
-// Считывает секрет из файла с обрезкой пробельных символов и кеширует результат в памяти
-// (перевод read_secret_from_file_once из synapse/config/experimental.py).
-[[nodiscard]] std::string read_secret_from_file_once(
-    const std::string& file_path,
-    const std::vector<std::string>& config_path = {});
-
-// Очищает внутренний кеш read_secret_from_file_once (для модульных тестов).
-void clear_secret_file_cache();
 
 // Строго валидируемая модель параметров matrix_authentication_service (MasConfigModel).
 struct MasConfigModel {

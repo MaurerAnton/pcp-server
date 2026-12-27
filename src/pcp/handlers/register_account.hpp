@@ -939,16 +939,6 @@ class RegistrationHandler {
     return server_notices_mxid_;
   }
 
- private:
-  [[nodiscard]] bool is_mine_id(std::string_view user_id) const noexcept;
-  [[nodiscard]] bool is_mine_server_name(std::string_view server_name) const noexcept;
-
-  // Создаёт новую учётную запись с автоматически сгенерированным числовым localpart.
-  [[nodiscard]] std::string register_user_with_generated_localpart(
-      const RegisterUserOptions& options,
-      const std::optional<std::string>& password_hash,
-      bool shadow_banned);
-
   // Внутренняя реализация регистрации устройства и выпуска токенов.
   [[nodiscard]] DeviceAuthResult register_device_inner(
       const std::string& user_id,
@@ -958,6 +948,16 @@ class RegistrationHandler {
       bool should_issue_refresh_token,
       const std::optional<std::string>& auth_provider_id,
       const std::optional<std::string>& auth_provider_session_id);
+
+ private:
+  [[nodiscard]] bool is_mine_id(std::string_view user_id) const noexcept;
+  [[nodiscard]] bool is_mine_server_name(std::string_view server_name) const noexcept;
+
+  // Создаёт новую учётную запись с автоматически сгенерированным числовым localpart.
+  [[nodiscard]] std::string register_user_with_generated_localpart(
+      const RegisterUserOptions& options,
+      const std::optional<std::string>& password_hash,
+      bool shadow_banned);
 
   // Проверяет, соответствует ли 3PID списку зарезервированных MAU-идентификаторов.
   [[nodiscard]] bool is_threepid_mau_reserved(const pcp::Json& threepid) const;

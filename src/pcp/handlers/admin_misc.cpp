@@ -1458,7 +1458,7 @@ void ApplicationServicesHandler::_notify_interested_services(
         const auto it = event_to_received_ts.find(event->event_id());
         if (it != event_to_received_ts.end() && it->second.has_value()) {
           pcp::metrics::event_processing_lag_by_event()
-              .labels({"appservice_sender", server_name_})
+              .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
               .observe(static_cast<double>(now - *it->second) / 1000.0);
         }
       }
@@ -1479,19 +1479,19 @@ void ApplicationServicesHandler::_notify_interested_services(
     store_->appservice_txns->set_appservice_last_pos(upper_bound);
 
     pcp::metrics::event_processing_positions()
-        .labels({"appservice_sender", server_name_})
+        .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
         .set(static_cast<double>(upper_bound));
 
     appservice_events_processed_counter()
-        .labels({server_name_})
+        .labels(pcp::metrics::LabelValues{server_name_})
         .inc(static_cast<double>(events.size()));
 
     pcp::metrics::event_processing_loop_room_count()
-        .labels({"appservice_sender", server_name_})
+        .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
         .inc(static_cast<double>(events_by_room.size()));
 
     pcp::metrics::event_processing_loop_counter()
-        .labels({"appservice_sender", server_name_})
+        .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
         .inc();
 
     if (!events.empty() && clock_) {
@@ -1500,10 +1500,10 @@ void ApplicationServicesHandler::_notify_interested_services(
       if (it != event_to_received_ts.end() && it->second.has_value()) {
         const std::int64_t ts = *it->second;
         pcp::metrics::event_processing_lag()
-            .labels({"appservice_sender", server_name_})
+            .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
             .set(static_cast<double>(now - ts));
         pcp::metrics::event_processing_last_ts()
-            .labels({"appservice_sender", server_name_})
+            .labels(pcp::metrics::LabelValues{"appservice_sender", server_name_})
             .set(static_cast<double>(ts));
       }
     }
@@ -2377,7 +2377,7 @@ void StatsHandler::_unsafe_process() {
                 static_cast<long long>(*pos_), static_cast<long long>(max_pos));
 
     pcp::metrics::event_processing_positions()
-        .labels({"stats", server_name_})
+        .labels(pcp::metrics::LabelValues{"stats", server_name_})
         .set(static_cast<double>(max_pos));
 
     pos_ = max_pos;

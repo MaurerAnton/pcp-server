@@ -775,7 +775,7 @@ void TaskScheduler::launch_task_impl(const std::shared_ptr<State>& state,
           if (schedule_next) {
             std::weak_ptr<State> weak_st = state;
             state->clock->call_later(
-                Duration::from_milliseconds(100),
+                0.1,
                 [weak_st]() {
                   if (auto st = weak_st.lock()) {
                     launch_scheduled_tasks_impl(st);

@@ -1895,7 +1895,7 @@ void EventPushActionsWorkerStore::clear_old_push_actions_staging() {
         while (!stopping_.load(std::memory_order_acquire)) {
           const bool more_to_delete = db_pool_->run_interaction(
               "_clear_old_push_actions_staging",
-              [delete_before_ts](LoggingTransaction& txn) {
+              [delete_before_ts, kLimit, kSql](LoggingTransaction& txn) {
                 txn.execute(kSql,
                             SqlParams{SqlValue(delete_before_ts),
                                       SqlValue(kLimit)});

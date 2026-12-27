@@ -166,6 +166,9 @@ std::string base62_encode(std::uint64_t num, std::size_t minwidth = 1);
 // Проверяет, что JSON-значение является строкой без нулевых байтов (U+0000).
 std::optional<std::string> non_null_str_or_none(const pcp::Json& val);
 std::optional<std::string> non_null_str_or_none(std::string_view val);
+inline std::optional<std::string> non_null_str_or_none(const std::string& val) {
+  return non_null_str_or_none(std::string_view(val));
+}
 
 namespace detail {
 

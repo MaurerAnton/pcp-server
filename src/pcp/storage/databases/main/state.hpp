@@ -85,7 +85,7 @@ using RoomStringOrUnknown =
     const std::optional<pcp::types::RoomStreamToken>& from_token,
     const std::optional<pcp::types::RoomStreamToken>& to_token,
     const std::optional<std::string>& instance_name,
-    std::int64_t stream_id) noexcept;
+    std::int64_t stream_id);
 
 // ============================================================================
 // StateMapWrapper — обёртка над StateMap с контролем применённого StateFilter

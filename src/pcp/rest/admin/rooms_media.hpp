@@ -285,7 +285,7 @@ class RoomStateRestServlet final : public pcp::http::RestServlet {
   std::shared_ptr<pcp::storage::controllers::StorageControllers>
       storage_controllers_;
   std::shared_ptr<pcp::util::Clock> clock_;
-  std::shared_ptr<pcp::handlers::EventClientSerializer> event_serializer_;
+  std::shared_ptr<pcp::events::EventClientSerializer> event_serializer_;
 };
 
 // POST /_synapse/admin/v1/join/(?P<room_identifier>[^/]*)$
@@ -380,7 +380,7 @@ class RoomEventContextServlet final : public pcp::http::RestServlet {
   pcp::HomeServer& hs_;
   std::shared_ptr<pcp::util::Clock> clock_;
   std::shared_ptr<pcp::handlers::RoomContextHandler> room_context_handler_;
-  std::shared_ptr<pcp::handlers::EventClientSerializer> event_serializer_;
+  std::shared_ptr<pcp::events::EventClientSerializer> event_serializer_;
   std::shared_ptr<pcp::api::BaseAuth> auth_;
 };
 
@@ -424,7 +424,7 @@ class RoomMessagesRestServlet final : public pcp::http::RestServlet {
   std::shared_ptr<pcp::handlers::PaginationHandler> pagination_handler_;
   std::shared_ptr<pcp::api::BaseAuth> auth_;
   std::shared_ptr<pcp::storage::main::DataStore> store_;
-  std::shared_ptr<pcp::handlers::EventClientSerializer> event_serializer_;
+  std::shared_ptr<pcp::events::EventClientSerializer> event_serializer_;
 };
 
 // GET /_synapse/admin/v1/rooms/(?P<room_id>[^/]*)/timestamp_to_event$
@@ -470,7 +470,7 @@ class EventRestServlet final : public pcp::http::RestServlet {
   std::shared_ptr<pcp::api::BaseAuth> auth_;
   std::shared_ptr<pcp::storage::main::DataStore> store_;
   std::shared_ptr<pcp::util::Clock> clock_;
-  std::shared_ptr<pcp::handlers::EventClientSerializer> event_serializer_;
+  std::shared_ptr<pcp::events::EventClientSerializer> event_serializer_;
 };
 
 // ============================================================================

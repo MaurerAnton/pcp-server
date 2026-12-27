@@ -512,19 +512,24 @@ TEST_F(StorageHandlersFixture, E2eeDeviceKeysOtksCrossSigningAndRoomBackups) {
   ASSERT_TRUE(v1_info.at("etag").is_string());
 
   const std::string room_id = "!backup:test";
-  const Json initial_upload = Json{
-      {"rooms",
-       Json{{room_id,
-             Json{{"sessions",
-                   Json{{"sess1",
-                         Json{{"first_message_index", 5},
-                              {"forwarded_count", 2},
-                              {"is_verified", false},
-                              {"session_data",
-                               Json{{"ephemeral", "eph1"},
-                                    {"ciphertext", "ct1"},
-                                    {"mac", "mac1"}}}}}}}}}}}}},
-  };
+  const Json initial_upload = Json::parse(R"JSON({
+    "rooms": {
+      "!backup:test": {
+        "sessions": {
+          "sess1": {
+            "first_message_index": 5,
+            "forwarded_count": 2,
+            "is_verified": false,
+            "session_data": {
+              "ephemeral": "eph1",
+              "ciphertext": "ct1",
+              "mac": "mac1"
+            }
+          }
+        }
+      }
+    }
+  })JSON");
 
   const Json up1 = room_keys_h->upload_room_keys(u.user_id, v1, initial_upload);
   const std::string etag1 = up1.at("etag").get<std::string>();

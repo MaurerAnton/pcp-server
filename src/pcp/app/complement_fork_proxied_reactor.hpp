@@ -53,12 +53,12 @@ class ProxiedReactor {
   template <typename T>
   [[nodiscard]] std::optional<T> get_attribute(
       const std::string& attr_name,
-      const std::function<std::optional<T>(void&)>& getter) const {
+      const std::function<std::optional<T>(std::shared_ptr<void>)>& getter) const {
     auto real = target();
     if (!real) {
       return std::nullopt;
     }
-    return getter(*real);
+    return getter(real);
   }
 
  private:

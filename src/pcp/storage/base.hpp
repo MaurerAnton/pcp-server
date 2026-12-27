@@ -140,6 +140,9 @@ struct MemberSummary {
 
 [[nodiscard]] pcp::Json db_to_json(const SqlValue& db_content);
 [[nodiscard]] pcp::Json db_to_json(std::string_view db_content);
+inline pcp::Json db_to_json(const std::string& db_content) {
+  return db_to_json(std::string_view(db_content));
+}
 [[nodiscard]] pcp::Json db_to_json(const std::vector<uint8_t>& db_content);
 [[nodiscard]] pcp::Json db_to_json(const pcp::Json& db_content);
 

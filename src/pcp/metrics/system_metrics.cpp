@@ -558,8 +558,8 @@ std::size_t GCManager::maybe_gc() {
     }
 
     const std::string gen_str = std::to_string(i);
-    gc_time().labels({gen_str}).observe(std::max(end - start, 0.0));
-    gc_unreachable().labels({gen_str}).set(static_cast<double>(unreachable));
+    gc_time().labels(pcp::metrics::LabelValues{gen_str}).observe(std::max(end - start, 0.0));
+    gc_unreachable().labels(pcp::metrics::LabelValues{gen_str}).set(static_cast<double>(unreachable));
     ++collected_gens;
   }
 
@@ -1231,7 +1231,7 @@ void CommonUsageMetricsManager::update_gauges() {
       [this]() {
         const CommonUsageMetrics metrics = collect_internal();
         current_dau_gauge()
-            .labels({server_name_})
+            .labels(pcp::metrics::LabelValues{server_name_})
             .set(static_cast<double>(metrics.daily_active_users));
       });
 }

@@ -343,6 +343,32 @@ struct SyncRequestKey {
 
 std::ostream& operator<<(std::ostream& os, const SyncRequestKey& key);
 
+}  // namespace pcp::handlers
+
+namespace std {
+
+template <>
+struct hash<pcp::handlers::SyncRequestKey> {
+  [[nodiscard]] std::size_t operator()(
+      const pcp::handlers::SyncRequestKey& key) const noexcept;
+};
+
+}  // namespace std
+
+namespace pcp::util::caches {
+
+template <>
+struct CacheKeyHash<pcp::handlers::SyncRequestKey> {
+  [[nodiscard]] std::size_t operator()(
+      const pcp::handlers::SyncRequestKey& key) const noexcept {
+    return std::hash<pcp::handlers::SyncRequestKey>{}(key);
+  }
+};
+
+}  // namespace pcp::util::caches
+
+namespace pcp::handlers {
+
 // Параметры одного запроса /sync (sync.py:363-378).
 struct SyncConfig {
   pcp::types::UserID user;
@@ -963,26 +989,3 @@ class SyncHandler {
 };
 
 }  // namespace pcp::handlers
-
-// Специализации std::hash и CacheKeyHash для SyncRequestKey.
-namespace std {
-
-template <>
-struct hash<pcp::handlers::SyncRequestKey> {
-  [[nodiscard]] std::size_t operator()(
-      const pcp::handlers::SyncRequestKey& key) const noexcept;
-};
-
-}  // namespace std
-
-namespace pcp::util::caches {
-
-template <>
-struct CacheKeyHash<pcp::handlers::SyncRequestKey> {
-  [[nodiscard]] std::size_t operator()(
-      const pcp::handlers::SyncRequestKey& key) const noexcept {
-    return std::hash<pcp::handlers::SyncRequestKey>{}(key);
-  }
-};
-
-}  // namespace pcp::util::caches

@@ -167,7 +167,7 @@ void wire_state_dependent_callbacks(DataStore& owner) {
           if (auto st = weak_state.lock()) {
             return st->get_partial_filtered_current_state_ids(
                          room_id, state_filter)
-                .values();
+                .to_state_map();
           }
           return {};
         });
@@ -214,7 +214,7 @@ pcp::types::StateMap<std::string> state_get_partial_filtered_current_state_ids(
   if (owner.state != nullptr) {
     return owner.state
         ->get_partial_filtered_current_state_ids(room_id, state_filter)
-        .values();
+        .to_state_map();
   }
   return {};
 }

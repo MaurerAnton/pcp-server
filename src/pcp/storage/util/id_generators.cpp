@@ -824,7 +824,7 @@ MultiWriterIdGenerator::MultiWriterIdGenerator(
       writers_set_(writers_.begin(), writers_.end()),
       return_factor_(options.positive ? 1 : -1),
       current_position_gauge_(
-          &stream_current_position_gauge().labels({stream_name_, server_name_})) {
+          &stream_current_position_gauge().labels(pcp::metrics::LabelValues{stream_name_, server_name_})) {
   if (db_.engine == nullptr) {
     throw std::invalid_argument(
         "MultiWriterIdGenerator requires a non-null DatabaseEngine in DbExecutor");

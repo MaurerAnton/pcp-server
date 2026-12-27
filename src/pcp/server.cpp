@@ -2339,7 +2339,7 @@ class MemberIdentityAdapter final
     };
     const auto res =
         hs_.get_identity_handler()->ask_id_server_for_third_party_invite(
-            requester.user_id.to_string(),
+            requester.user_id,
             medium,
             address,
             room_id,
@@ -2358,14 +2358,15 @@ class MemberIdentityAdapter final
     info.display_name = res.display_name;
     info.public_keys = pcp::Json::array();
     for (const auto& [pub_key, validity_url] : res.public_keys) {
-      pcp::Json entry = {{"public_key", pub_key}};
+      pcp::Json entry = pcp::Json::object();
+      entry["public_key"] = pub_key;
       if (validity_url.has_value()) {
         entry["key_validity_url"] = *validity_url;
       }
       info.public_keys.push_back(std::move(entry));
     }
-    info.fallback_public_key =
-        pcp::Json{{"public_key", res.fallback_public_key}};
+    info.fallback_public_key = pcp::Json::object();
+    info.fallback_public_key["public_key"] = res.fallback_public_key;
     return info;
   }
 
@@ -3636,9 +3637,14 @@ void HomeServer::wire_cross_subsystem_hooks() {
         std::shared_ptr<module_api::RatelimitModuleApiCallbacks>(
             cbs, &cbs->ratelimit);
     uia_deps.remote_threepid_check_cb =
-        [this](const std::string& /*id_server*/,
-               const std::string& client_secret,
-               const std::string& sid) -> std::optional<pcp::Json> {
+        [this](const std::string& /*medium*/,
+               const pcp::Json& threepid_creds) -> std::optional<pcp::Json> {
+      if (!threepid_creds.is_object()) {
+        return std::nullopt;
+      }
+      const std::string client_secret =
+          threepid_creds.value("client_secret", "");
+      const std::string sid = threepid_creds.value("sid", "");
       return get_identity_handler()->validate_threepid_session(client_secret,
                                                                sid);
     };
@@ -3650,7 +3656,8 @@ void HomeServer::wire_cross_subsystem_hooks() {
   // 5. Подключаем AuthBlocking к ServerNoticesSender при включённых server notices.
   if (config_->servernotices.server_notices_mxid.has_value()) {
     get_auth_blocking()->set_server_notices_hook(
-        [this](const std::string& user_id, std::string_view /*limit_type*/) {
+        [this](const std::string& user_id, std::string_view /*limit_type*/,
+               const std::optional<std::string>& /*resource*/) {
           get_server_notices_sender()->on_user_ip(user_id);
         });
   }
@@ -3698,8 +3705,9 @@ void HomeServer::setup() {
     return;
   }
 
-  server_logger()->info("Setting up HomeServer '{}' (instance='{}', id='{}')",
-                        hostname_, instance_name_, instance_id_);
+  server_logger()->infof("Setting up HomeServer '%s' (instance='%s', id='%s')",
+                         hostname_.c_str(), instance_name_.c_str(),
+                         instance_id_.c_str());
 
   // 1. Хранилища и схема БД (включая prepare_database).
   ensure_datastores_initialized();
@@ -4056,8 +4064,8 @@ void HomeServer::start_listening() {
     listeners_.push_back(std::move(site));
   }
 
-  server_logger()->info("HomeServer '{}' started {} listener(s)", hostname_,
-                        get_listeners().size());
+  server_logger()->infof("HomeServer '%s' started %zu listener(s)",
+                         hostname_.c_str(), get_listeners().size());
 }
 
 void HomeServer::shutdown() {
@@ -4067,8 +4075,8 @@ void HomeServer::shutdown() {
     return;
   }
 
-  server_logger()->info("Shutting down HomeServer '{}' (id='{}')...", hostname_,
-                        instance_id_);
+  server_logger()->infof("Shutting down HomeServer '%s' (id='%s')...",
+                         hostname_.c_str(), instance_id_.c_str());
 
   {
     std::lock_guard<std::mutex> llock(lifecycle_mutex_);
@@ -4338,7 +4346,8 @@ bool HomeServer::is_mine_server_name(
 
 bool HomeServer::should_send_federation() const noexcept {
   return config_->worker.send_federation &&
-         config_->worker.federation_shard_config.should_handle(instance_name_);
+         config_->worker.federation_shard_config.should_handle(instance_name_,
+                                                               instance_name_);
 }
 
 // ============================================================================
@@ -4534,8 +4543,8 @@ std::shared_ptr<api::AuthBlocking> HomeServer::get_auth_blocking() {
           entry.contains("address") && entry["medium"].is_string() &&
           entry["address"].is_string()) {
         cfg.mau_limits_reserved_threepids.push_back(
-            config::ReservedThreepid{entry["medium"].get<std::string>(),
-                                     entry["address"].get<std::string>()});
+            pcp::api::ReservedThreepid{entry["medium"].get<std::string>(),
+                                       entry["address"].get<std::string>()});
       }
     }
     cfg.track_appservice_user_ips = config_->appservice.track_appservice_user_ips;
@@ -5296,8 +5305,13 @@ std::shared_ptr<module_api::ModuleApi> HomeServer::get_module_api() {
                       if (!res.has_value()) {
                         return std::nullopt;
                       }
-                      return handlers::AuthCheckResult{std::move(res->first),
-                                                       std::move(res->second)};
+                      return handlers::AuthCheckResult{
+                          std::move(res->first),
+                          [cb = std::move(res->second)](pcp::Json&) {
+                            if (cb) {
+                              cb();
+                            }
+                          }};
                     }));
           }
           if (cfg.check_3pid_auth) {
@@ -5326,7 +5340,7 @@ std::shared_ptr<module_api::ModuleApi> HomeServer::get_module_api() {
               ->register_password_auth_provider_callbacks(std::move(cbs));
         };
     rt.hooks.check_user_exists = [this](const std::string& user_id) {
-      return get_datastore()->registration->get_user_by_id(user_id).has_value();
+      return get_auth_handler()->check_user_exists(user_id);
     };
     rt.hooks.register_user =
         [this](const std::string& localpart,
@@ -5525,8 +5539,14 @@ std::shared_ptr<module_api::ModuleApi> HomeServer::get_module_api() {
     rt.hooks.create_room = [this](const types::Requester& requester,
                                   const pcp::Json& room_cfg,
                                   bool ratelimit) {
-      return get_room_creation_handler()->create_room(requester, room_cfg,
-                                                      ratelimit);
+      auto [room_id, alias, stream_id] = get_room_creation_handler()->create_room(
+          requester, room_cfg, ratelimit);
+      (void)stream_id;
+      std::optional<std::string> alias_str;
+      if (alias.has_value()) {
+        alias_str = alias->to_string();
+      }
+      return std::make_pair(std::move(room_id), std::move(alias_str));
     };
     rt.hooks.shutdown_room =
         [this](const std::string& room_id,
@@ -5540,7 +5560,7 @@ std::shared_ptr<module_api::ModuleApi> HomeServer::get_module_api() {
           types::ShutdownRoomParams params;
           params.requester_user_id =
               requester.has_value()
-                  ? requester->user_id.to_string()
+                  ? requester->user_id
                   : new_room_user_id.value_or("@admin:" + hostname_);
           params.new_room_user_id = new_room_user_id;
           params.new_room_name = new_room_name;
@@ -5639,9 +5659,16 @@ HomeServer::get_server_notices_manager() {
                    bool ratelimit,
                    const std::optional<pcp::Json>& creator_join_profile,
                    bool ignore_forced_encryption) {
-              return get_room_creation_handler()->create_room(
-                  requester, room_cfg, ratelimit, creator_join_profile,
-                  ignore_forced_encryption);
+              auto [room_id, alias, stream_id] =
+                  get_room_creation_handler()->create_room(
+                      requester, room_cfg, ratelimit, creator_join_profile,
+                      ignore_forced_encryption);
+              (void)stream_id;
+              std::optional<std::string> alias_str;
+              if (alias.has_value()) {
+                alias_str = alias->to_string();
+              }
+              return std::make_pair(std::move(room_id), std::move(alias_str));
             };
         rt.hooks.create_and_send_nonmember_event =
             [this](const types::Requester& requester,
@@ -6098,12 +6125,19 @@ HomeServer::get_registration_handler() {
         deps.hooks.is_mine_server_name = [this](std::string_view name) {
           return is_mine_server_name(name);
         };
-        deps.hooks.create_room = [this](const types::Requester& requester,
-                                        const pcp::Json& room_cfg,
-                                        bool ratelimit) {
-          return get_room_creation_handler()->create_room(requester, room_cfg,
-                                                          ratelimit);
-        };
+        deps.hooks.create_room =
+            [this](const types::Requester& requester, const pcp::Json& room_cfg,
+                   bool ratelimit) {
+              auto [room_id, alias, stream_id] =
+                  get_room_creation_handler()->create_room(requester, room_cfg,
+                                                           ratelimit);
+              (void)stream_id;
+              std::optional<std::string> alias_str;
+              if (alias.has_value()) {
+                alias_str = alias->to_string();
+              }
+              return std::make_pair(std::move(room_id), std::move(alias_str));
+            };
         deps.hooks.update_membership =
             [this](const types::Requester& requester,
                    const types::UserID& target,
@@ -7670,11 +7704,8 @@ HomeServer::get_application_service_handler() {
                       *get_datastore(), from_id, current_id, limit);
               std::vector<std::pair<std::string, std::optional<std::int64_t>>>
                   rows;
-              rows.reserve(batch.event_ids.size());
-              for (const auto& eid : batch.event_ids) {
-                rows.emplace_back(eid, std::nullopt);
-              }
-              return std::make_pair(batch.upper_bound, std::move(rows));
+              rows = batch.event_to_received_ts;
+              return std::make_pair(batch.next_id, std::move(rows));
             };
         deps.current_presence_for_users =
             [this](const std::vector<std::string>& user_ids) {
@@ -7736,13 +7767,11 @@ HomeServer::get_server_announcements_handler() {
                                    bool ratelimit,
                                    const pcp::Json& creator_join_profile,
                                    bool ignore_forced_encryption) {
-                              return get_room_creation_handler()
-                                  ->create_room(requester,
-                                                room_cfg,
-                                                ratelimit,
-                                                creator_join_profile,
-                                                ignore_forced_encryption)
-                                  .first;
+                              return std::get<0>(
+                                  get_room_creation_handler()->create_room(
+                                      requester, room_cfg, ratelimit,
+                                      creator_join_profile,
+                                      ignore_forced_encryption));
                             };
                         deps.update_membership =
                             [this](const types::Requester& requester,
@@ -7859,7 +7888,7 @@ std::shared_ptr<handlers::SsoHandler> HomeServer::get_sso_handler() {
           return user_id;
         };
     deps.check_user_exists_fn = [this](const std::string& user_id) {
-      return get_datastore()->registration->get_user_by_id(user_id).has_value();
+      return get_auth_handler()->check_user_exists(user_id);
     };
     deps.validate_username_fn = [this](const std::string& localpart) {
       (void)get_registration_handler()->check_username(localpart);
@@ -7889,9 +7918,16 @@ std::shared_ptr<handlers::SsoHandler> HomeServer::get_sso_handler() {
                const std::vector<std::pair<std::string, std::string>>&
                    request_info,
                const std::pair<std::string, std::string>& auth_provider_id) {
+          std::optional<pcp::Json> email_json;
+          if (email_threepid.has_value()) {
+            pcp::Json obj = pcp::Json::object();
+            obj["medium"] = email_threepid->first;
+            obj["address"] = email_threepid->second;
+            email_json = std::move(obj);
+          }
           return get_module_api_callbacks()
               ->spam_checker.check_registration_for_spam(
-                  email_threepid, username, request_info, auth_provider_id);
+                  email_json, username, request_info, auth_provider_id.first);
         };
     deps.on_sso_login_complete_fn = [this](const std::string& user_id,
                                            const std::string& auth_provider_id,
@@ -7953,7 +7989,7 @@ std::shared_ptr<handlers::JwtHandler> HomeServer::get_jwt_handler() {
           return get_registration_handler()->register_user(opts);
         };
     deps.check_user_exists_fn = [this](const std::string& user_id) {
-      return get_datastore()->registration->get_user_by_id(user_id).has_value();
+      return get_auth_handler()->check_user_exists(user_id);
     };
     return std::make_shared<handlers::JwtHandler>(std::move(deps));
   });

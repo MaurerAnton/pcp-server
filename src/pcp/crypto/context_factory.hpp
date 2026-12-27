@@ -175,6 +175,9 @@ class ServerContextFactory {
                        std::string_view private_key_pem);
 
   // Возвращает текущий разделяемый указатель на SSL_CTX.
+  ServerContextFactory(ServerContextFactory&& other) noexcept;
+  ServerContextFactory& operator=(ServerContextFactory&& other) noexcept;
+
   [[nodiscard]] SslCtxPtr get_context_shared() const noexcept;
 
   // Возвращает сырой указатель на текущий SSL_CTX (совместимость с getContext()).

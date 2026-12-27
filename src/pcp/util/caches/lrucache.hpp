@@ -196,7 +196,7 @@ std::size_t estimate_memory_usage(const T& value) {
       return 0;
     }
     if (value.is_string()) {
-      const auto& s = value.get_ref<const std::string&>();
+      const auto& s = value.template get_ref<const std::string&>();
       return s.empty() ? 0 : (sizeof(pcp::Json) + s.capacity());
     }
     if (value.is_array()) {

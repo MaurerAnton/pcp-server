@@ -46,6 +46,16 @@ namespace pcp::api {
 [[nodiscard]] bool matches_wildcard(
     std::string_view actual_value,
     std::string_view filter_value) noexcept;
+inline bool matrix_room_id_validator(const char* room_id) noexcept {
+  return room_id != nullptr ? matrix_room_id_validator(std::string_view(room_id)) : false;
+}
+inline bool matrix_user_id_validator(const char* user_id) noexcept {
+  return user_id != nullptr ? matrix_user_id_validator(std::string_view(user_id)) : false;
+}
+inline bool matches_wildcard(const char* actual_value, const char* filter_value) noexcept {
+  return actual_value != nullptr && filter_value != nullptr &&
+         matches_wildcard(std::string_view(actual_value), std::string_view(filter_value));
+}
 
 // Валидация JSON-описаний фильтров Matrix согласно Draft-04 схемам Synapse.
 // Выбрасывает SynapseError(400, ...) при любом нарушении схемы.

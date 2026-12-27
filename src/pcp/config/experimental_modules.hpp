@@ -31,15 +31,6 @@ namespace pcp::config {
 // Конфигурация экспериментальных функций (synapse/config/experimental.py)
 // ============================================================================
 
-// Потокобезопасное мемоизированное чтение секрета из файла (аналог @cache
-// read_secret_from_file_once из synapse/config/experimental.py).
-[[nodiscard]] std::string read_secret_from_file_once(
-    const std::string& file_path,
-    const std::vector<std::string>& config_path = {});
-
-// Очищает кэш read_secret_from_file_once (для модульных тестов и перезагрузки).
-void clear_secret_file_cache();
-
 // Конфигурация MSC3866 (обязательное одобрение новых учётных записей администратором).
 struct MSC3866Config {
   // Включена ли базовая поддержка механизма одобрения пользователей.

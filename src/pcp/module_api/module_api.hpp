@@ -1690,7 +1690,7 @@ class ModuleApi {
   std::optional<std::string> from_addr_;
 
   mutable std::mutex cache_registry_mutex_;
-  std::unordered_map<std::string, pcp::storage::CacheInvalidator> module_caches_;
+  mutable std::unordered_map<std::string, pcp::storage::CacheInvalidator> module_caches_;
 };
 
 }  // namespace pcp::module_api

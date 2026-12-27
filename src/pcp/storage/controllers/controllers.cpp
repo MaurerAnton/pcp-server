@@ -2213,14 +2213,14 @@ EventsPersistenceStorageController::_calculate_new_forward_extremities_and_state
     }
   }
 
-  state_delta_counter().labels({runtime_.server_name}).inc();
+  state_delta_counter().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
   if (new_latest_event_ids.size() == 1) {
-    state_delta_single_event_counter().labels({runtime_.server_name}).inc();
+    state_delta_single_event_counter().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
     for (const auto& [ev, _] : ev_ctx_rm) {
       const auto prev_vec = ev->prev_event_ids();
       std::set<std::string> prev_set(prev_vec.begin(), prev_vec.end());
       if (latest_event_ids == prev_set) {
-        state_delta_reuse_delta_counter().labels({runtime_.server_name}).inc();
+        state_delta_reuse_delta_counter().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
         break;
       }
     }
@@ -2437,7 +2437,7 @@ EventsPersistenceStorageController::_calculate_new_state_dag_extremities(
 
   if (result != existing_fwd_extrems) {
     msc4242_state_dag_forward_extremities_counter()
-        .labels({runtime_.server_name})
+        .labels(pcp::metrics::LabelValues{runtime_.server_name})
         .observe(static_cast<double>(result.size()));
   }
 
@@ -2489,7 +2489,7 @@ EventsPersistenceStorageController::_calculate_new_extremities(
 
   if (result != latest_event_ids) {
     forward_extremities_counter()
-        .labels({runtime_.server_name})
+        .labels(pcp::metrics::LabelValues{runtime_.server_name})
         .observe(static_cast<double>(result.size()));
 
     std::size_t stale_count = 0;
@@ -2499,7 +2499,7 @@ EventsPersistenceStorageController::_calculate_new_extremities(
       }
     }
     stale_forward_extremities_counter()
-        .labels({runtime_.server_name})
+        .labels(pcp::metrics::LabelValues{runtime_.server_name})
         .observe(static_cast<double>(stale_count));
   }
 
@@ -2635,7 +2635,7 @@ EventsPersistenceStorageController::_get_new_state_after_events(
   const auto res = runtime_.state_resolution_handler->resolve_state_groups(
       room_id, *room_version, state_groups, &events_map, state_res_store);
 
-  state_resolutions_during_persistence().labels({runtime_.server_name}).inc();
+  state_resolutions_during_persistence().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
 
   const auto res_sg = res->state_group();
   if (should_prune && res_sg.has_value() && *res_sg != 0 &&
@@ -2658,7 +2658,7 @@ std::set<std::string> EventsPersistenceStorageController::_prune_extremities(
     std::int64_t resolved_state_group,
     const std::unordered_map<std::string, std::int64_t>& event_id_to_state_group,
     const std::vector<EventPersistencePair>& events_context) {
-  potential_times_prune_extremities().labels({runtime_.server_name}).inc();
+  potential_times_prune_extremities().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
 
   std::set<std::string> new_new_extrems;
   std::set<std::string> dropped_extrems;
@@ -2754,7 +2754,7 @@ std::set<std::string> EventsPersistenceStorageController::_prune_extremities(
     return new_latest_event_ids;
   }
 
-  times_pruned_extremities().labels({runtime_.server_name}).inc();
+  times_pruned_extremities().labels(pcp::metrics::LabelValues{runtime_.server_name}).inc();
 
   log->info("Pruning forward extremities in room " + room_id + ": from " +
             pcp::util::shortstr(new_latest_event_ids) + " -> " +

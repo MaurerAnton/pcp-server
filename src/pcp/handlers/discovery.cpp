@@ -2091,7 +2091,7 @@ pcp::Json DirectoryHandler::get_association(
     try {
       fed_result = federation_client_->make_query(
           room_alias.domain, "directory",
-          pcp::http::QueryParams{{"room_alias", room_alias.to_string()}},
+          pcp::http::QueryParams{{"room_alias", {room_alias.to_string()}}},
           /*retry_on_dns_fail=*/false,
           /*ignore_backoff=*/true);
     } catch (const RequestSendFailed&) {
@@ -3033,7 +3033,7 @@ void UserDirectoryHandler::unsafe_refresh_remote_profiles_for_remote_server(
         } else if (federation_client_ != nullptr) {
           profile = federation_client_->make_query(
               server_name, "profile",
-              pcp::http::QueryParams{{"user_id", user_id}},
+              pcp::http::QueryParams{{"user_id", {user_id}}},
               /*retry_on_dns_fail=*/false, /*ignore_backoff=*/false);
         } else {
           throw SynapseError(502, "No profile handler or federation client");

@@ -221,8 +221,9 @@ class GaiLookup final : public AddrLookup {
 
   [[nodiscard]] std::size_t pool_size() const noexcept;
 
- private:
   struct Pool;
+
+ private:
   std::shared_ptr<Pool> pool_;
 };
 

@@ -78,27 +78,6 @@ pcp::api::RoomVersion retrieve_and_check_room_version(
   return *version;
 }
 
-bool filter_results_by_stream(
-    const std::optional<pcp::types::RoomStreamToken>& from_token,
-    const std::optional<pcp::types::RoomStreamToken>& to_token,
-    const std::optional<std::string>& instance_name,
-    std::int64_t stream_id) noexcept {
-  // Исторические строки без instance_name относятся к процессу "master".
-  const std::optional<std::string> normalized_instance =
-      (instance_name.has_value() && !instance_name->empty())
-          ? instance_name
-          : std::optional<std::string>(
-                std::string(pcp::config::MAIN_PROCESS_INSTANCE_NAME));
-
-  const pcp::types::AbstractMultiWriterStreamToken* low_ptr =
-      from_token.has_value() ? &(*from_token) : nullptr;
-  const pcp::types::AbstractMultiWriterStreamToken* high_ptr =
-      to_token.has_value() ? &(*to_token) : nullptr;
-
-  return pcp::types::MultiWriterStreamToken::is_stream_position_in_range(
-      low_ptr, high_ptr, normalized_instance, stream_id);
-}
-
 // ============================================================================
 // StateMapWrapper
 // ============================================================================

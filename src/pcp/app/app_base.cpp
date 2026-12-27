@@ -545,8 +545,11 @@ void start_reactor(const StartReactorOptions& opts) {
                             static_cast<std::uint64_t>(t2)});
     }
     if (opts.gc_min_intervals.has_value()) {
+      const auto& [m0, m1, m2] = *opts.gc_min_intervals;
       pcp::metrics::GCManager::instance().set_min_intervals(
-          *opts.gc_min_intervals);
+          std::array<double, 3>{static_cast<double>(m0),
+                                static_cast<double>(m1),
+                                static_cast<double>(m2)});
     }
     pcp::metrics::install_gc_manager();
 

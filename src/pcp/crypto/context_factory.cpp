@@ -599,6 +599,21 @@ ServerContextFactory::ServerContextFactory(const pcp::config::HomeServerConfig& 
 ServerContextFactory::ServerContextFactory(const pcp::config::TlsConfig& tls_config)
     : context_(build_context(tls_config)) {}
 
+ServerContextFactory::ServerContextFactory(ServerContextFactory&& other) noexcept {
+  std::lock_guard<std::shared_mutex> lock(other.mutex_);
+  context_ = std::move(other.context_);
+}
+
+ServerContextFactory& ServerContextFactory::operator=(ServerContextFactory&& other) noexcept {
+  if (this != &other) {
+    std::unique_lock<std::shared_mutex> lock1(mutex_, std::defer_lock);
+    std::unique_lock<std::shared_mutex> lock2(other.mutex_, std::defer_lock);
+    std::lock(lock1, lock2);
+    context_ = std::move(other.context_);
+  }
+  return *this;
+}
+
 ServerContextFactory ServerContextFactory::from_files(
     const std::string& certificate_chain_path,
     const std::string& private_key_path) {

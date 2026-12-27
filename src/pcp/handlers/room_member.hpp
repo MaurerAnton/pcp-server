@@ -74,10 +74,6 @@ class RoomCreationHandler;
 // Константы и исключения обработчиков членства и политик комнат
 // ============================================================================
 
-// Ограничения длины полей профиля в событиях членства (synapse/handlers/profile.py).
-inline constexpr std::size_t MAX_DISPLAYNAME_LEN = 256;
-inline constexpr std::size_t MAX_AVATAR_URL_LEN = 1000;
-
 // Имя планируемой задачи удаления комнаты (synapse/handlers/pagination.py).
 inline constexpr std::string_view PURGE_ROOM_ACTION_NAME = "purge_room";
 

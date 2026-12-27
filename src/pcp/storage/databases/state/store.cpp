@@ -1679,7 +1679,7 @@ void StateGroupStore::init_state_group_store(
   // Предварительно регистрируем серии метрик, чтобы Prometheus rate() работал с нуля.
   for (const std::string& reason :
        std::array<std::string, 3>{"hop_limit", "no_prev_group", "purge"}) {
-    (void)state_group_full_copies_counter().labels({reason, server_name_});
+    (void)state_group_full_copies_counter().labels(pcp::metrics::LabelValues{reason, server_name_});
   }
 
   auto get_max_state_group_txn = [](Cursor& txn) -> std::int64_t {
@@ -2093,7 +2093,7 @@ StateGroupStore::store_state_deltas_for_batched(
 
   if (full_copies > 0) {
     state_group_full_copies_counter()
-        .labels({"hop_limit", server_name_})
+        .labels(pcp::metrics::LabelValues{"hop_limit", server_name_})
         .inc(static_cast<double>(full_copies));
   }
 
@@ -2220,7 +2220,7 @@ std::int64_t StateGroupStore::store_state_group(
       });
 
   state_group_full_copies_counter()
-      .labels({prev_group.has_value() ? std::string("hop_limit")
+      .labels(pcp::metrics::LabelValues{prev_group.has_value() ? std::string("hop_limit")
                                       : std::string("no_prev_group"),
                server_name_})
       .inc();
@@ -2242,7 +2242,7 @@ bool StateGroupStore::purge_unreferenced_state_groups(
 
   if (rewritten > 0) {
     state_group_full_copies_counter()
-        .labels({"purge", server_name_})
+        .labels(pcp::metrics::LabelValues{"purge", server_name_})
         .inc(static_cast<double>(rewritten));
   }
   return deleted;

@@ -1254,7 +1254,7 @@ class DeferredCache {
         .metrics_collection_callback =
             [self, cache_name, srv_name]() {
               cache_pending_metric()
-                  .labels({cache_name, srv_name})
+                  .labels(pcp::metrics::LabelValues{cache_name, srv_name})
                   .set(static_cast<double>(self->pending_size()));
             },
         .apply_cache_factor_from_config = opts.apply_cache_factor_from_config,
@@ -1513,7 +1513,7 @@ class TreeDeferredCache {
         .metrics_collection_callback =
             [self, cache_name, srv_name]() {
               cache_pending_metric()
-                  .labels({cache_name, srv_name})
+                  .labels(pcp::metrics::LabelValues{cache_name, srv_name})
                   .set(static_cast<double>(self->pending_size()));
             },
         .apply_cache_factor_from_config = opts.apply_cache_factor_from_config,

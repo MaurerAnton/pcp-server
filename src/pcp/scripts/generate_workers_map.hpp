@@ -16,6 +16,10 @@
 #include <utility>
 #include <vector>
 
+namespace pcp::config {
+class HomeServerConfig;
+}  // namespace pcp::config
+
 namespace pcp::scripts {
 
 // Описание одного эндпоинта (аналог EndpointDescription).

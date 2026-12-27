@@ -495,7 +495,7 @@ void VoipConfig::read_config(const YAML::Node& config,
         !path_node.IsScalar() || !path_node.Scalar().empty();
     if (is_non_empty) {
       if (turn_shared_secret.has_value() && !turn_shared_secret->empty()) {
-        throw ConfigError(std::string(CONFLICTING_SHARED_SECRET_OPTS_ERROR));
+        throw ConfigError(std::string(CONFLICTING_TURN_SHARED_SECRET_OPTS_ERROR));
       }
       turn_shared_secret = strip_whitespace(
           Config::read_file(path_node, {"turn_shared_secret_path"}));

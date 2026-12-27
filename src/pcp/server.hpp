@@ -259,7 +259,7 @@ class HomeServer {
   explicit HomeServer(const config::HomeServerConfig& config,
                       std::shared_ptr<util::Clock> clock = nullptr);
 
-  ~HomeServer();
+  virtual ~HomeServer();
 
   HomeServer(const HomeServer&) = delete;
   HomeServer& operator=(const HomeServer&) = delete;

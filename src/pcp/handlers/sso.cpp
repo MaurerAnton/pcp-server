@@ -153,8 +153,8 @@ pcp::metrics::Counter& sso_login_counter() {
 
 void init_counters_for_auth_provider(const std::string& auth_provider_id) {
   // Инициализация временных рядов с нулевым значением для детерминированного экспорта Prometheus.
-  (void)sso_registration_counter().labels({auth_provider_id});
-  (void)sso_login_counter().labels({auth_provider_id});
+  (void)sso_registration_counter().labels(pcp::metrics::LabelValues{auth_provider_id});
+  (void)sso_login_counter().labels(pcp::metrics::LabelValues{auth_provider_id});
 }
 
 // ============================================================================
@@ -1196,9 +1196,9 @@ SsoLoginCompletionResult SsoHandler::complete_sso_login(
   }
 
   if (new_user) {
-    sso_registration_counter().labels({auth_provider_id}).inc();
+    sso_registration_counter().labels(pcp::metrics::LabelValues{auth_provider_id}).inc();
   } else {
-    sso_login_counter().labels({auth_provider_id}).inc();
+    sso_login_counter().labels(pcp::metrics::LabelValues{auth_provider_id}).inc();
   }
 
   if (deps_.on_sso_login_complete_fn) {

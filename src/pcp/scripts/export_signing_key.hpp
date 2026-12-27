@@ -13,6 +13,10 @@
 #include <string_view>
 #include <vector>
 
+namespace pcp::crypto {
+class VerifyKey;
+}  // namespace pcp::crypto
+
 namespace pcp::scripts {
 
 // Выводит публичный ключ в простом формате: "<alg>:<version> <base64>".

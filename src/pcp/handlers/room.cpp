@@ -702,7 +702,7 @@ RoomEventsAroundResult get_events_around_sql(
     std::int64_t target_stream = 0;
   };
 
-  auto raw = store.db_pool().run_interaction<RawAroundIds>(
+  auto raw = store.db_pool().run_interaction(
       "get_events_around",
       [&](pcp::storage::LoggingTransaction& txn) -> RawAroundIds {
         txn.execute(

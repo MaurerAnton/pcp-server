@@ -58,6 +58,7 @@ jobs:
 
   macos-build:
     name: macOS, C++23
+    if: github.repository_owner == 'conceptsforsher' || vars.ENABLE_MACOS == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5

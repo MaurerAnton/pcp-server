@@ -2029,7 +2029,7 @@ void DeviceWorkerStore::add_device_change_to_stream_txn(
   txn.call_after([this, user_id, max_stream_id]() {
     device_list_stream_cache_->entity_has_changed(user_id, max_stream_id);
     attempt_to_invalidate_cache(
-        "_get_e2e_device_keys_for_federation_query_inner", {user_id});
+        "_get_e2e_device_keys_for_federation_query_inner", std::vector<SqlValue>{user_id});
   });
 
   // Удаляем устаревшие записи того же (user_id, device_id), оставляя только последнее изменение.

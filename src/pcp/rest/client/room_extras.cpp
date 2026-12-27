@@ -296,7 +296,7 @@ std::vector<pcp::http::CompiledRoutePattern> make_client_route_patterns(
 }
 
 // ============================================================================
-// 1. HttpTransactionCache (synapse/rest/client/transactions.py)
+// 1. RoomHttpTransactionCache (synapse/rest/client/transactions.py)
 // ============================================================================
 
 std::size_t TransactionKeyHash::operator()(
@@ -312,7 +312,7 @@ std::size_t TransactionKeyHash::operator()(
   return seed;
 }
 
-HttpTransactionCache::HttpTransactionCache(pcp::HomeServer& hs)
+RoomHttpTransactionCache::RoomHttpTransactionCache(pcp::HomeServer& hs)
     : hs_(hs),
       clock_(hs.get_clock()),
       alive_(std::make_shared<std::atomic<bool>>(true)) {
@@ -330,7 +330,7 @@ HttpTransactionCache::HttpTransactionCache(pcp::HomeServer& hs)
       CLEANUP_PERIOD.as_secs());
 }
 
-HttpTransactionCache::~HttpTransactionCache() {
+RoomHttpTransactionCache::~RoomHttpTransactionCache() {
   if (alive_) {
     alive_->store(false, std::memory_order_release);
   }
@@ -339,7 +339,7 @@ HttpTransactionCache::~HttpTransactionCache() {
   }
 }
 
-TransactionKey HttpTransactionCache::get_transaction_key(
+TransactionKey RoomHttpTransactionCache::get_transaction_key(
     const pcp::http::SynapseRequest& request,
     const pcp::types::Requester& requester) const {
   const std::string& path = request.path;
@@ -372,7 +372,7 @@ TransactionKey HttpTransactionCache::get_transaction_key(
       path, "user_admin", "", "", *requester.access_token_id};
 }
 
-std::pair<int, pcp::Json> HttpTransactionCache::fetch_or_execute_request(
+std::pair<int, pcp::Json> RoomHttpTransactionCache::fetch_or_execute_request(
     const pcp::http::SynapseRequest& request,
     const pcp::types::Requester& requester,
     std::function<std::pair<int, pcp::Json>()> fn) {
@@ -419,7 +419,7 @@ std::pair<int, pcp::Json> HttpTransactionCache::fetch_or_execute_request(
   }
 }
 
-void HttpTransactionCache::cleanup() {
+void RoomHttpTransactionCache::cleanup() {
   const std::int64_t now = clock_.time_msec();
   const std::int64_t period_ms = CLEANUP_PERIOD.as_millis();
   std::lock_guard<std::mutex> lock(mutex_);
@@ -432,7 +432,7 @@ void HttpTransactionCache::cleanup() {
   }
 }
 
-std::size_t HttpTransactionCache::size() const {
+std::size_t RoomHttpTransactionCache::size() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return transactions_.size();
 }

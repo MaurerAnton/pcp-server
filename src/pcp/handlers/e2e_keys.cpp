@@ -1570,7 +1570,7 @@ pcp::Json E2eKeysHandler::claim_one_time_keys(
           claimed_summary.push_back(',');
         }
         claimed_summary +=
-            key_entry.first + " for " + user_id + ":" + device_id;
+            key_entry.key() + " for " + user_id + ":" + device_id;
       }
     }
   }
@@ -1758,7 +1758,7 @@ void E2eKeysHandler::_upload_one_time_keys_for_user(
   std::vector<std::string> key_names;
   key_names.reserve(one_time_keys.size());
   for (const auto& entry : one_time_keys.items()) {
-    key_names.push_back(entry.first);
+    key_names.push_back(entry.key());
   }
   log->infof("Adding one_time_keys %s for device '%s' for user '%s' at %lld",
              pcp::util::shortstr(key_names).c_str(), device_id.c_str(),
@@ -2069,7 +2069,7 @@ E2eKeysHandler::_process_self_signatures(const std::string& user_id,
     const pcp::Json failure = exception_to_failure(e);
     pcp::Json user_failures = pcp::Json::object();
     for (const auto& entry : signatures.items()) {
-      user_failures[entry.first] = failure;
+      user_failures[entry.key()] = failure;
     }
     failures[user_id] = std::move(user_failures);
     return {std::move(signature_list), std::move(failures)};
@@ -2246,7 +2246,7 @@ E2eKeysHandler::_process_other_signatures(const std::string& user_id,
       pcp::Json user_failures = pcp::Json::object();
       if (devicemap.is_object()) {
         for (const auto& entry : devicemap.items()) {
-          user_failures[entry.first] = failure;
+          user_failures[entry.key()] = failure;
         }
       }
       failures[target_user] = std::move(user_failures);
@@ -2260,7 +2260,7 @@ E2eKeysHandler::_process_other_signatures(const std::string& user_id,
                                    pcp::api::Codes::INVALID_PARAM);
     }
     for (const auto& entry : devicemap.items()) {
-      const pcp::Json& device = entry.second;
+      const pcp::Json& device = entry.value();
       if (!device.is_object()) {
         throw pcp::api::SynapseError(400, "Invalid parameter",
                                      pcp::api::Codes::INVALID_PARAM);
@@ -2292,8 +2292,8 @@ E2eKeysHandler::_process_other_signatures(const std::string& user_id,
       const pcp::Json& key = devicemap.at(*device_id);
       std::vector<std::string> other_devices;
       for (const auto& entry : devicemap.items()) {
-        if (entry.first != *device_id) {
-          other_devices.push_back(entry.first);
+        if (entry.key() != *device_id) {
+          other_devices.push_back(entry.key());
         }
       }
       if (!other_devices.empty()) {
@@ -2342,7 +2342,7 @@ E2eKeysHandler::_process_other_signatures(const std::string& user_id,
       if (!device_id.has_value()) {
         pcp::Json all_fail = pcp::Json::object();
         for (const auto& entry : devicemap.items()) {
-          all_fail[entry.first] = failure;
+          all_fail[entry.key()] = failure;
         }
         failures[target_user] = std::move(all_fail);
       } else {

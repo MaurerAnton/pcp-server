@@ -30,17 +30,6 @@ std::string trim_whitespace(std::string_view text) {
   return std::string(text);
 }
 
-// Возвращает потокобезопасное хранилище кеша секретов read_secret_from_file_once.
-struct SecretFileCache {
-  std::mutex mutex;
-  std::unordered_map<std::string, std::string> entries;
-};
-
-SecretFileCache& secret_file_cache() {
-  static SecretFileCache cache;
-  return cache;
-}
-
 // Строго проверяет HTTP/HTTPS URL (аналог pydantic.AnyHttpUrl в synapse/config/mas.py).
 bool is_valid_http_url(std::string_view url) {
   if (url.empty()) {
@@ -558,32 +547,8 @@ std::string JwtConfig::generate_config_section(
 }
 
 // ============================================================================
-// read_secret_from_file_once, MasConfigModel и MasConfig (synapse/config/mas.py)
+// MasConfigModel и MasConfig (synapse/config/mas.py)
 // ============================================================================
-
-std::string read_secret_from_file_once(const std::string& file_path,
-                                       const std::vector<std::string>& config_path) {
-  auto& cache = secret_file_cache();
-  {
-    std::lock_guard<std::mutex> lock(cache.mutex);
-    if (auto it = cache.entries.find(file_path); it != cache.entries.end()) {
-      return it->second;
-    }
-  }
-
-  std::string secret = trim_whitespace(read_file(file_path, config_path));
-  {
-    std::lock_guard<std::mutex> lock(cache.mutex);
-    cache.entries[file_path] = secret;
-  }
-  return secret;
-}
-
-void clear_secret_file_cache() {
-  auto& cache = secret_file_cache();
-  std::lock_guard<std::mutex> lock(cache.mutex);
-  cache.entries.clear();
-}
 
 void MasConfigModel::verify_secret() const {
   if (!enabled) {

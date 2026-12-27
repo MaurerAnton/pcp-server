@@ -196,14 +196,14 @@ class BackgroundUpdater {
       DbExecutor db,
       pcp::util::Clock* clock = nullptr,
       std::string server_name = "localhost",
-      config::BackgroundUpdateConfig config = {});
+      config::BackgroundUpdateConfig config = config::BackgroundUpdateConfig());
 
   BackgroundUpdater(Connection& conn,
                     const DatabaseEngine& engine,
                     pcp::util::Clock* clock = nullptr,
                     std::string database_name = "master",
                     std::string server_name = "localhost",
-                    config::BackgroundUpdateConfig config = {});
+                    config::BackgroundUpdateConfig config = config::BackgroundUpdateConfig());
 
   // Перегрузки конструкторов для прямой интеграции с forward-declared DatabasePool.
   template <typename PoolT>
@@ -212,7 +212,7 @@ class BackgroundUpdater {
       PoolT* db_pool,
       pcp::util::Clock* clock = nullptr,
       std::string server_name = "localhost",
-      config::BackgroundUpdateConfig config = {})
+      config::BackgroundUpdateConfig config = config::BackgroundUpdateConfig())
       : BackgroundUpdater(adapt_database_pool(db_pool),
                           clock,
                           std::move(server_name),
@@ -224,7 +224,7 @@ class BackgroundUpdater {
       PoolT& db_pool,
       pcp::util::Clock* clock = nullptr,
       std::string server_name = "localhost",
-      config::BackgroundUpdateConfig config = {})
+      config::BackgroundUpdateConfig config = config::BackgroundUpdateConfig())
       : BackgroundUpdater(&db_pool,
                           clock,
                           std::move(server_name),

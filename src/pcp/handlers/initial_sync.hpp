@@ -76,6 +76,32 @@ struct InitialSyncCacheKey {
 
 std::ostream& operator<<(std::ostream& os, const InitialSyncCacheKey& key);
 
+}  // namespace pcp::handlers
+
+namespace std {
+
+template <>
+struct hash<pcp::handlers::InitialSyncCacheKey> {
+  [[nodiscard]] std::size_t operator()(
+      const pcp::handlers::InitialSyncCacheKey& key) const noexcept;
+};
+
+}  // namespace std
+
+namespace pcp::util::caches {
+
+template <>
+struct CacheKeyHash<pcp::handlers::InitialSyncCacheKey> {
+  [[nodiscard]] std::size_t operator()(
+      const pcp::handlers::InitialSyncCacheKey& key) const noexcept {
+    return std::hash<pcp::handlers::InitialSyncCacheKey>{}(key);
+  }
+};
+
+}  // namespace pcp::util::caches
+
+namespace pcp::handlers {
+
 // ============================================================================
 // Лёгкий интерфейс обработчика присутствия для InitialSyncHandler
 // ============================================================================
@@ -231,26 +257,3 @@ class InitialSyncHandler {
 };
 
 }  // namespace pcp::handlers
-
-// Специализации std::hash и CacheKeyHash для InitialSyncCacheKey.
-namespace std {
-
-template <>
-struct hash<pcp::handlers::InitialSyncCacheKey> {
-  [[nodiscard]] std::size_t operator()(
-      const pcp::handlers::InitialSyncCacheKey& key) const noexcept;
-};
-
-}  // namespace std
-
-namespace pcp::util::caches {
-
-template <>
-struct CacheKeyHash<pcp::handlers::InitialSyncCacheKey> {
-  [[nodiscard]] std::size_t operator()(
-      const pcp::handlers::InitialSyncCacheKey& key) const noexcept {
-    return std::hash<pcp::handlers::InitialSyncCacheKey>{}(key);
-  }
-};
-
-}  // namespace pcp::util::caches

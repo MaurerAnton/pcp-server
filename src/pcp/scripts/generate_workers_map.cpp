@@ -61,7 +61,7 @@ class EnumerationHomeserver final : public pcp::HomeServer {
 
 // Перечисляющий HttpServer: собирает регистрации путей без реальной
 // маршрутизации (перевод EnumerationResource).
-class EnumerationResource final : public pcp::http::HttpServer {
+class EnumerationResource final : public pcp::http::JsonResource {
  public:
   explicit EnumerationResource(bool is_worker) : is_worker_(is_worker) {}
 

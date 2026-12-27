@@ -169,7 +169,7 @@ class RatelimitConfig final : public Config {
 // Конфигурация VoIP / TURN (synapse/config/voip.py)
 // ============================================================================
 
-inline constexpr std::string_view CONFLICTING_SHARED_SECRET_OPTS_ERROR =
+inline constexpr std::string_view CONFLICTING_TURN_SHARED_SECRET_OPTS_ERROR =
     "You have configured both `turn_shared_secret` and `turn_shared_secret_path`.\n"
     "These are mutually incompatible.\n";
 

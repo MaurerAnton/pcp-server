@@ -665,17 +665,19 @@ TEST(CanonicalJsonTest, MatrixSpecOfficialTestVectors) {
       R"({"a":"1","b":"2"})");
 
   // Вектор 4: вложенный объект из спецификации Matrix (раздел Canonical JSON).
-  const pcp::Json spec_nested = {
-      {"auth",
-       {{"success", true},
-        {"mxid", "@john.doe:example.com"},
-        {"profile",
-         {{"display_name", "John Doe"},
-          {"three_pids",
-           pcp::Json::array({
-               pcp::Json{{"medium", "email"}, {"address", "john.doe@example.org"}},
-               pcp::Json{{"medium", "msisdn"}, {"address", "123456789"}},
-           })}}}}};
+  const pcp::Json spec_nested = pcp::Json::parse(R"JSON({
+    "auth": {
+      "success": true,
+      "mxid": "@john.doe:example.com",
+      "profile": {
+        "display_name": "John Doe",
+        "three_pids": [
+          {"medium": "email", "address": "john.doe@example.org"},
+          {"medium": "msisdn", "address": "123456789"}
+        ]
+      }
+    }
+  })JSON");
   const std::string expected_spec =
       R"({"auth":{"mxid":"@john.doe:example.com","profile":{"display_name":"John Doe","three_pids":[{"address":"john.doe@example.org","medium":"email"},{"address":"123456789","medium":"msisdn"}]},"success":true}})";
   EXPECT_EQ(encode_canonical_json(spec_nested), expected_spec);
@@ -754,7 +756,8 @@ TEST(CanonicalJsonTest, StrictIntegerBoundsAndRelaxedMode) {
   EXPECT_FALSE(integer_in_canonical_range(MAX_VALID_INTEGER + 1));
   EXPECT_FALSE(integer_in_canonical_range(MIN_VALID_INTEGER - 1));
   EXPECT_TRUE(integer_in_canonical_range(static_cast<std::uint64_t>(MAX_VALID_INTEGER)));
-  EXPECT_FALSE(integer_in_canonical_range(static_cast<std::uint64_t>(MAX_VALID_INTEGER) + 1ULL));
+  EXPECT_FALSE(integer_in_canonical_range(
+      static_cast<std::uint64_t>(static_cast<std::uint64_t>(MAX_VALID_INTEGER) + 1ULL)));
 
   const pcp::Json max_ok = {{"n", MAX_VALID_INTEGER}};
   const pcp::Json min_ok = {{"n", MIN_VALID_INTEGER}};

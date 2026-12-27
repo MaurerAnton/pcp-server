@@ -1561,7 +1561,10 @@ TransactionWorkerStore::get_destination_retry_timings_batch(
   }
 
   auto lookup = destination_retry_timings_cache_.get_bulk(unique_dests);
-  result = std::move(lookup.cached);
+  result.clear();
+  for (const auto& [k, v] : lookup.cached) {
+    result.emplace(k, v);
+  }
 
   if (lookup.pending.has_value()) {
     auto pending_res = lookup.pending->get();
@@ -1588,8 +1591,7 @@ TransactionWorkerStore::get_destination_retry_timings_batch(
           /*keyvalues=*/{},
           "get_destination_retry_timings_batch");
 
-      std::unordered_map<std::string, std::optional<DestinationRetryTimings>>
-          fetched;
+      decltype(destination_retry_timings_cache_)::ResultMap fetched;
       fetched.reserve(lookup.missing.size());
       for (const auto& dest : lookup.missing) {
         fetched.emplace(dest, std::nullopt);

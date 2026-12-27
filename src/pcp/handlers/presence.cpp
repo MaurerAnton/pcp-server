@@ -941,7 +941,7 @@ void PresenceFederationQueue::send_presence_to_destinations(
   if (send_federation_) {
     if (federation_sender_) {
       presence_federation_updates_counter()
-          .labels({server_name_})
+          .labels(pcp::metrics::LabelValues{server_name_})
           .inc(static_cast<double>(states.size() * destinations.size()));
       federation_sender_->send_presence_to_destinations(states, destinations);
     }
@@ -1054,7 +1054,7 @@ void PresenceFederationQueue::process_replication_rows(
   for (const auto& [dest, states] : states_by_destination) {
     if (!states.empty()) {
       presence_federation_updates_counter()
-          .labels({server_name_})
+          .labels(pcp::metrics::LabelValues{server_name_})
           .inc(static_cast<double>(states.size()));
       federation_sender_->send_presence_to_destinations(states, {dest});
     }
@@ -1833,7 +1833,7 @@ void WorkerPresenceHandler::notify_from_replication(
                                      parties.room_ids.end());
 
   presence_notified_users_counter()
-      .labels({server_name_})
+      .labels(pcp::metrics::LabelValues{server_name_})
       .inc(static_cast<double>(users_vec.size()));
 
   notifier_->on_new_event(pcp::types::StreamKeyType::PRESENCE, stream_id,
@@ -2593,7 +2593,7 @@ void PresenceHandler::incoming_presence(const std::string& origin,
   }
 
   presence_incoming_updates_counter()
-      .labels({server_name_})
+      .labels(pcp::metrics::LabelValues{server_name_})
       .inc(static_cast<double>(updates.size()));
 
   // Подгружаем предыдущие состояния всех обновляемых пользователей из БД.
@@ -2646,7 +2646,7 @@ void PresenceHandler::update_states(
   }
 
   presence_state_updates_counter()
-      .labels({server_name_})
+      .labels(pcp::metrics::LabelValues{server_name_})
       .inc(static_cast<double>(new_states.size()));
 
   if (!to_notify.empty()) {
@@ -2741,7 +2741,7 @@ void PresenceHandler::persist_and_notify(
   (void)stream_id;
 
   presence_stream_updates_counter()
-      .labels({server_name_})
+      .labels(pcp::metrics::LabelValues{server_name_})
       .inc(static_cast<double>(states_to_persist.size()));
 
   if (!users.empty() && notifier_) {
@@ -2754,7 +2754,7 @@ void PresenceHandler::persist_and_notify(
                                        parties.room_ids.end());
 
     presence_notified_users_counter()
-        .labels({server_name_})
+        .labels(pcp::metrics::LabelValues{server_name_})
         .inc(static_cast<double>(users_vec.size()));
 
     notifier_->on_new_event(pcp::types::StreamKeyType::PRESENCE, max_token,
@@ -2983,7 +2983,7 @@ void PresenceHandler::unsafe_process_state_deltas() {
       std::lock_guard<std::mutex> lock(delta_mutex_);
       last_state_delta_pos_ = max_pos;
       pcp::metrics::event_processing_positions()
-          .labels({"presence_stream", server_name_})
+          .labels(pcp::metrics::LabelValues{"presence_stream", server_name_})
           .set(static_cast<double>(max_pos));
       break;
     }
@@ -3004,7 +3004,7 @@ void PresenceHandler::unsafe_process_state_deltas() {
     }
 
     pcp::metrics::event_processing_positions()
-        .labels({"presence_stream", server_name_})
+        .labels(pcp::metrics::LabelValues{"presence_stream", server_name_})
         .set(static_cast<double>(next_pos));
 
     if (next_pos >= max_pos) {

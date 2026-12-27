@@ -387,7 +387,6 @@ ServletResult ListDestinationsRestServlet::on_GET(SynapseRequest& request) {
       start, limit, destination, order_by, direction);
 
   pcp::Json destinations_json = pcp::Json::array();
-  destinations_json.reserve(result.destinations.size());
   for (const auto& r : result.destinations) {
     destinations_json.push_back(pcp::Json{
         {"destination", r.destination},
@@ -487,7 +486,6 @@ ServletResult DestinationMembershipRestServlet::on_GET(SynapseRequest& request) 
       destination, start, limit, direction);
 
   pcp::Json rooms_json = pcp::Json::array();
-  rooms_json.reserve(result.rooms.size());
   for (const auto& entry : result.rooms) {
     rooms_json.push_back(pcp::Json{
         {"room_id", entry.room_id},
@@ -748,7 +746,6 @@ ServletResult ListRegistrationTokensRestServlet::on_GET(
   const auto token_list = store_->registration->get_registration_tokens(valid);
 
   pcp::Json tokens_json = pcp::Json::array();
-  tokens_json.reserve(token_list.size());
   for (const auto& t : token_list) {
     tokens_json.push_back(t.to_json());
   }
@@ -1008,7 +1005,6 @@ ServletResult ScheduledTasksRestServlet::on_GET(SynapseRequest& request) {
       actions, resource_id, statuses, max_timestamp, std::nullopt);
 
   pcp::Json json_tasks = pcp::Json::array();
-  json_tasks.reserve(tasks.size());
   for (const auto& task : tasks) {
     pcp::Json result_task = {
         {"id", task.id},
@@ -1044,7 +1040,6 @@ ServletResult ServerAnnouncementsRestServlet::on_GET(SynapseRequest& request) {
   const auto& cfg = hs_.config().serverannouncements;
 
   pcp::Json rooms_json = pcp::Json::array();
-  rooms_json.reserve(cfg.rooms.size());
   for (const auto& room : cfg.rooms) {
     const auto room_id =
         store_->announcements->get_server_announcement_room(room.config_id);
@@ -1378,7 +1373,6 @@ ServletResult UserMediaStatisticsRestServlet::on_GET(SynapseRequest& request) {
       direction, search_term);
 
   pcp::Json users_json = pcp::Json::array();
-  users_json.reserve(users_media.size());
   for (const auto& row : users_media) {
     users_json.push_back(pcp::Json{
         {"user_id", row.user_id},
@@ -1417,7 +1411,6 @@ ServletResult LargestRoomsStatistics::on_GET(SynapseRequest& request) {
       storage_controllers_->stats->get_room_db_size_estimate();
 
   pcp::Json rooms_json = pcp::Json::array();
-  rooms_json.reserve(room_sizes.size());
   for (const auto& [room_id, size] : room_sizes) {
     rooms_json.push_back(pcp::Json{
         {"room_id", room_id},

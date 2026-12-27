@@ -284,7 +284,7 @@ class TransportLayerClient : public FederationTransportClientInterface {
 
   [[nodiscard]] pcp::Json send_transaction(
       const Transaction& transaction,
-      std::function<pcp::Json()> json_data_callback = {}) override;
+      std::function<pcp::Json()> json_data_callback = {});
 
   [[nodiscard]] pcp::Json make_query(
       const std::string& destination,
@@ -574,7 +574,7 @@ class FederationClient : public FederationBase {
 
   [[nodiscard]] pcp::Json send_transaction(
       const Transaction& transaction,
-      std::function<pcp::Json()> json_data_callback = {}) override;
+      std::function<pcp::Json()> json_data_callback = {});
 
   [[nodiscard]] std::optional<std::vector<pcp::events::EventPtr>> backfill(
       const std::string& dest,

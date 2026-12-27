@@ -31,6 +31,12 @@
 
 namespace pcp::config {
 
+// Потокобезопасное мемоизированное чтение секрета из файла (synapse/config/experimental.py).
+[[nodiscard]] std::string read_secret_from_file_once(
+    const std::string& file_path,
+    const std::vector<std::string>& config_path = {});
+void clear_secret_file_cache();
+
 // ============================================================================
 // Псевдонимы сетевых типов для фильтрации CIDR IPv4/IPv6
 // ============================================================================

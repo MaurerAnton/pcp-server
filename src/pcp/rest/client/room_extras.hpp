@@ -4,7 +4,7 @@
 // (namespace pcp::rest::client).
 //
 // Полный перевод на C++23 11 модулей Matrix Synapse v1.167.1:
-// - synapse/rest/client/transactions.py -> HttpTransactionCache, CLEANUP_PERIOD
+// - synapse/rest/client/transactions.py -> RoomHttpTransactionCache, CLEANUP_PERIOD
 // - synapse/rest/client/room_membership.py -> AppserviceRoomMembershipRestServlet
 // - synapse/rest/client/room_upgrade_rest_servlet.py -> RoomUpgradeRestServlet
 // - synapse/rest/client/knock.py -> KnockRoomAliasServlet
@@ -151,16 +151,16 @@ struct TransactionKeyHash {
       const TransactionKey& key) const noexcept;
 };
 
-// Потокобезопасный кэш ответов HTTP-транзакций (перевод HttpTransactionCache).
+// Потокобезопасный кэш ответов HTTP-транзакций (перевод RoomHttpTransactionCache).
 // Дедуплицирует одновременные запросы с одинаковым ключом и не кэширует ошибки
 // (например, rate-limit), удаляя запись при выбросе исключения.
-class HttpTransactionCache {
+class RoomHttpTransactionCache {
  public:
-  explicit HttpTransactionCache(pcp::HomeServer& hs);
-  ~HttpTransactionCache();
+  explicit RoomHttpTransactionCache(pcp::HomeServer& hs);
+  ~RoomHttpTransactionCache();
 
-  HttpTransactionCache(const HttpTransactionCache&) = delete;
-  HttpTransactionCache& operator=(const HttpTransactionCache&) = delete;
+  RoomHttpTransactionCache(const RoomHttpTransactionCache&) = delete;
+  RoomHttpTransactionCache& operator=(const RoomHttpTransactionCache&) = delete;
 
   // Вычисляет ключ транзакции по пути запроса и атрибутам requester.
   [[nodiscard]] TransactionKey get_transaction_key(

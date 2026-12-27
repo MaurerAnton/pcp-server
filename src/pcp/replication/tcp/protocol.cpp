@@ -913,7 +913,7 @@ void ExternalCache::set(const std::string& cache_name,
   }
 
   external_cache_set_counter()
-      .labels({cache_name, server_name_})
+      .labels(pcp::metrics::LabelValues{cache_name, server_name_})
       .inc();
 
   const std::string encoded_value = pcp::util::encode_json(value);
@@ -927,7 +927,7 @@ void ExternalCache::set(const std::string& cache_name,
       {{std::string(pcp::logging::SynapseTags::CACHE_NAME), cache_name}});
 
   auto timer_guard = external_cache_response_timer()
-                         .labels({"set", server_name_})
+                         .labels(pcp::metrics::LabelValues{"set", server_name_})
                          .time();
   redis_connection_->set(
       get_redis_key(cache_name, key), encoded_value, expiry_ms);
@@ -948,7 +948,7 @@ std::optional<pcp::Json> ExternalCache::get(const std::string& cache_name,
         {{std::string(pcp::logging::SynapseTags::CACHE_NAME), cache_name}});
 
     auto timer_guard = external_cache_response_timer()
-                           .labels({"get", server_name_})
+                           .labels(pcp::metrics::LabelValues{"get", server_name_})
                            .time();
     result = redis_connection_->get(get_redis_key(cache_name, key));
   }
@@ -958,7 +958,7 @@ std::optional<pcp::Json> ExternalCache::get(const std::string& cache_name,
       (result.has_value() ? *result : std::string("<null>")));
 
   external_cache_get_counter()
-      .labels({cache_name, result.has_value() ? "True" : "False", server_name_})
+      .labels(pcp::metrics::LabelValues{cache_name, result.has_value() ? "True" : "False", server_name_})
       .inc();
 
   if (!result.has_value() || result->empty()) {
@@ -1602,7 +1602,7 @@ void BaseReplicationStreamProtocol::parse_and_dispatch_line(
   last_received_command_.store(clock_->time_msec(), std::memory_order_release);
 
   tcp_inbound_commands_counter()
-      .labels({cmd_name, connection_name(), server_name_})
+      .labels(pcp::metrics::LabelValues{cmd_name, connection_name(), server_name_})
       .inc();
 
   handle_command(cmd);
@@ -1680,7 +1680,7 @@ void BaseReplicationStreamProtocol::send_command(
 
   const std::string cmd_name(cmd->name());
   tcp_outbound_commands_counter()
-      .labels({cmd_name, current_name, server_name_})
+      .labels(pcp::metrics::LabelValues{cmd_name, current_name, server_name_})
       .inc();
 
   const std::string wire = cmd->format_wire_line();
@@ -1773,7 +1773,7 @@ void BaseReplicationStreamProtocol::connection_lost(
                           std::string(reason_detail) + ")");
 
   connection_close_counter()
-      .labels({std::string(reason_type), server_name_})
+      .labels(pcp::metrics::LabelValues{std::string(reason_type), server_name_})
       .inc();
 
   connections_registry().remove(this);

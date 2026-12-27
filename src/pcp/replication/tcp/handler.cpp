@@ -1715,7 +1715,7 @@ void RedisSubscriber::publish_command_sync(const std::shared_ptr<Command>& cmd) 
   }
 
   tcp_outbound_commands_counter()
-      .labels({std::string(cmd->name()), "redis", server_name_})
+      .labels(pcp::metrics::LabelValues{std::string(cmd->name()), "redis", server_name_})
       .inc();
 
   const std::string channel_name = cmd->redis_channel_name(stream_prefix_);
@@ -1757,7 +1757,7 @@ void RedisSubscriber::parse_and_dispatch_message(std::string_view message) {
   }
 
   tcp_inbound_commands_counter()
-      .labels({std::string(cmd->name()), "redis", server_name_})
+      .labels(pcp::metrics::LabelValues{std::string(cmd->name()), "redis", server_name_})
       .inc();
 
   handle_command(cmd);
@@ -2075,7 +2075,7 @@ RedisDirectTcpReplicationClientFactory::RedisDirectTcpReplicationClientFactory(
       runtime.server_name(),
       std::move(channel_names),
       runtime.bg_runner,
-      {},
+      std::function<void()>{},
       MAX_DELAY_SEC);
 }
 
@@ -2538,7 +2538,7 @@ void ReplicationCommandHandler::on_USER_SYNC(
     const std::shared_ptr<IReplicationConnection>& conn,
     const UserSyncCommand& cmd) {
   (void)conn;
-  user_sync_counter().labels({server_name_}).inc();
+  user_sync_counter().labels(pcp::metrics::LabelValues{server_name_}).inc();
   if (is_presence_writer_ && runtime_.presence.update_external_syncs_row) {
     run_background("replication-USER_SYNC", [this, cmd]() {
       runtime_.presence.update_external_syncs_row(
@@ -2566,7 +2566,7 @@ void ReplicationCommandHandler::on_FEDERATION_ACK(
     const std::shared_ptr<IReplicationConnection>& conn,
     const FederationAckCommand& cmd) {
   (void)conn;
-  federation_ack_counter().labels({server_name_}).inc();
+  federation_ack_counter().labels(pcp::metrics::LabelValues{server_name_}).inc();
   if (is_master_ && runtime_.config != nullptr &&
       !runtime_.config->worker.send_federation &&
       runtime_.federation_sender.federation_ack) {
@@ -2578,7 +2578,7 @@ void ReplicationCommandHandler::on_USER_IP(
     const std::shared_ptr<IReplicationConnection>& conn,
     const UserIpCommand& cmd) {
   (void)conn;
-  user_ip_cache_counter().labels({server_name_}).inc();
+  user_ip_cache_counter().labels(pcp::metrics::LabelValues{server_name_}).inc();
   if (is_master_ || should_insert_client_ips_) {
     run_background("replication-USER_IP",
                    [this, cmd]() { handle_user_ip(cmd); });
@@ -2606,7 +2606,7 @@ void ReplicationCommandHandler::on_RDATA(
   if (cmd->instance_name == instance_name_) {
     return;
   }
-  inbound_rdata_count().labels({cmd->stream_name, server_name_}).inc();
+  inbound_rdata_count().labels(pcp::metrics::LabelValues{cmd->stream_name, server_name_}).inc();
   add_command_to_stream_queue(conn, cmd, cmd->stream_name);
 }
 
@@ -2847,7 +2847,7 @@ void ReplicationCommandHandler::on_REMOVE_PUSHER(
     const std::shared_ptr<IReplicationConnection>& conn,
     const RemovePusherCommand& cmd) {
   (void)conn;
-  remove_pusher_counter().labels({server_name_}).inc();
+  remove_pusher_counter().labels(pcp::metrics::LabelValues{server_name_}).inc();
   if (replication_data_handler_) {
     replication_data_handler_->stop_pusher(
         cmd.user_id, cmd.app_id, cmd.pushkey);
@@ -3217,7 +3217,7 @@ void ReplicationStreamer::run_notifier_loop() {
           ", max token: " + std::to_string(res.new_last_token) + ")");
 
       stream_updates_counter()
-          .labels({std::string(stream->name()), server_name_})
+          .labels(pcp::metrics::LabelValues{std::string(stream->name()), server_name_})
           .inc(static_cast<double>(res.updates.size()));
 
       const auto batched = batch_updates_for_wire(res.updates);

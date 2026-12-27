@@ -1507,7 +1507,7 @@ pcp::types::RoomStreamToken DataStore::get_room_max_token() const {
     return stream->get_room_max_token();
   }
   return pcp::types::RoomStreamToken(
-      std::nullopt, get_room_max_stream_ordering());
+      get_room_max_stream_ordering(), std::nullopt);
 }
 
 std::optional<std::string>

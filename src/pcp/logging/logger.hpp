@@ -4,6 +4,9 @@
 
 namespace pcp::logging {
 
+class Logger;
+using LoggerPtr = std::shared_ptr<Logger>;
+
 // Уровни логирования, совместимые с числовыми значениями Python logging + TRACE.
 enum class LogLevel : int {
   NOTSET = 0,

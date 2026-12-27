@@ -2487,7 +2487,7 @@ Gauge& build_info() {
     Gauge g("synapse_build_info",
             "Build information",
             {"pythonversion", "version", "osversion", "rustcversion"});
-    g.labels({"C++23 " + get_compiler_version(),
+    g.labels(pcp::metrics::LabelValues{"C++23 " + get_compiler_version(),
               std::string(UPSTREAM_SYNAPSE_VERSION),
               get_os_version(),
               get_compiler_version()})

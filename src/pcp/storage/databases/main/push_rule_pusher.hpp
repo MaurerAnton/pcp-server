@@ -390,7 +390,7 @@ class PushRulesWorkerStore : public virtual SQLBaseStore {
       std::string instance_name = "master",
       std::vector<std::string> writers = {"master"},
       config::PushRulesLimitsConfig push_rules_limits = {},
-      config::ExperimentalConfig experimental_config = {},
+      config::ExperimentalConfig experimental_config = config::ExperimentalConfig(),
       util::AbstractStreamIdGenerator* stream_id_gen = nullptr,
       std::shared_ptr<CacheInvalidationStream> cache_invalidation_stream = nullptr,
       util::NotifyReplicationCallback notify_replication = {});
@@ -619,7 +619,7 @@ class PushRuleStore : public virtual PushRulesWorkerStore {
       std::string instance_name = "master",
       std::vector<std::string> writers = {"master"},
       config::PushRulesLimitsConfig push_rules_limits = {},
-      config::ExperimentalConfig experimental_config = {},
+      config::ExperimentalConfig experimental_config = config::ExperimentalConfig(),
       util::AbstractStreamIdGenerator* stream_id_gen = nullptr,
       std::shared_ptr<CacheInvalidationStream> cache_invalidation_stream = nullptr,
       util::NotifyReplicationCallback notify_replication = {});

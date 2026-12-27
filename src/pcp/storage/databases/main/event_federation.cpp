@@ -2692,7 +2692,10 @@ EventFederationWorkerStore::get_event_reference_hashes(
   }
 
   auto lookup = event_reference_hash_cache_.get_bulk(unique_ids);
-  result = std::move(lookup.cached);
+  result.clear();
+  for (const auto& [k, v] : lookup.cached) {
+    result.emplace(k, v);
+  }
 
   if (lookup.pending.has_value()) {
     auto pending_res = lookup.pending->get();
@@ -2706,12 +2709,9 @@ EventFederationWorkerStore::get_event_reference_hashes(
         event_reference_hash_cache_.start_bulk_input(lookup.missing);
     try {
       const auto events = get_events(
-          lookup.missing, EventRedactBehaviour::AS_IS, /*allow_rejected=*/true);
+          lookup.missing, EventRedactBehaviour::as_is, /*allow_rejected=*/true);
 
-      std::unordered_map<
-          std::string,
-          std::unordered_map<std::string, std::vector<std::uint8_t>>>
-          computed;
+      decltype(event_reference_hash_cache_)::ResultMap computed;
       computed.reserve(lookup.missing.size());
 
       for (const auto& ev_id : lookup.missing) {
