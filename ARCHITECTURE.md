@@ -55,3 +55,4 @@ Every upstream Synapse module maps 1:1 to C++23 under `src/pcp/`:
 5. **Real Cryptography**: OpenSSL 3 EVP for Ed25519 signing/verification, SHA-256/SHA-512, HMAC-SHA1/SHA-256, PBKDF2/scrypt/bcrypt, AES-256-GCM, TLS, CSPRNG.
 6. **Lightweight Headers**: Use forward declarations (`class HomeServer;`, `class DataStore;`) in headers to keep compilation fast and RAM usage low. Include `pcp/pch.hpp` via CMake PCH.
 7. **Faithful Upstream Translation**: Translate actual upstream logic, validation rules, error codes (`pcp::api::Codes`), edge cases, cache invalidation, and data structures from the corresponding `element-hq/synapse` v1.167.1 `.py`/`.rs` files. Never emit empty stubs or synthetic filler.
+8. **Builds in CI Only**: Do not invoke local compilers/cmake on the host; CI verifies Ubuntu GCC, Clang 19, macOS, PostgreSQL, and E2E builds/tests.

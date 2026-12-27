@@ -8,6 +8,23 @@ set(PCP_SOURCES
   pcp/api/ratelimiting.cpp
   pcp/api/room_versions.cpp
   pcp/api/urls.cpp
+  pcp/config/api_ratelimit.cpp
+  pcp/config/auth.cpp
+  pcp/config/base.cpp
+  pcp/config/cache_redis.cpp
+  pcp/config/database.cpp
+  pcp/config/experimental_modules.cpp
+  pcp/config/federation_rooms.cpp
+  pcp/config/homeserver.cpp
+  pcp/config/key.cpp
+  pcp/config/notices_announcements.cpp
+  pcp/config/ops_observability.cpp
+  pcp/config/push_email.cpp
+  pcp/config/registration.cpp
+  pcp/config/repository.cpp
+  pcp/config/server.cpp
+  pcp/config/sso_oidc_saml.cpp
+  pcp/config/workers.cpp
   pcp/logging/context.cpp
   pcp/logging/logger.cpp
   pcp/logging/opentracing.cpp
