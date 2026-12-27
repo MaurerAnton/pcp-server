@@ -4141,6 +4141,17 @@ void HomeServer::shutdown() {
     }
   }
 
+  // 2b. Останавливаем часы (SystemClock / TestClock) после shutdown hooks и до
+  // ожидания фоновых процессов (synapse/server.py:534), чтобы разбудить потоки,
+  // ожидающие в clock_->sleep() (например, RoomForgetterHandler).
+  if (clock_) {
+    try {
+      clock_->shutdown();
+    } catch (const std::exception& e) {
+      server_logger()->error("Error shutting down Clock: {}", e.what());
+    }
+  }
+
   // 3. Дожидаемся завершения запущенных фоновых процессов.
   std::vector<std::future<void>> pending_futures;
   {
