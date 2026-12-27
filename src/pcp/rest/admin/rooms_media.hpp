@@ -51,10 +51,13 @@ namespace pcp::storage::main {
 class DataStore;
 }  // namespace pcp::storage::main
 
+namespace pcp::events {
+class EventClientSerializer;
+}  // namespace pcp::events
+
 namespace pcp::handlers {
 class AdminHandler;
 class EventCreationHandler;
-class EventClientSerializer;
 class PaginationHandler;
 class RoomContextHandler;
 class RoomMemberHandler;

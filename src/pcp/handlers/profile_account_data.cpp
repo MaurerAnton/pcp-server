@@ -1046,7 +1046,8 @@ bool ProfileHandler::check_avatar_size_and_mime_type(
         config_.media.can_load_media_repo) {
       try {
         auto fetched = media_repository_->get_remote_media_info(
-            origin, media_id, /*max_timeout_ms=*/20000, /*ip_address=*/"");
+            origin, media_id, /*max_timeout_ms=*/20000, /*ip_address=*/"",
+            /*use_federation=*/true, /*allow_authenticated=*/false);
         if (fetched.has_value()) {
           media_length = fetched->media_length;
           media_type = fetched->media_type;

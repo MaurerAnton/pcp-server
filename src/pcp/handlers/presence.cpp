@@ -3072,8 +3072,9 @@ void PresenceHandler::handle_state_delta(
       if (notifier_ && store_->presence) {
         const std::int64_t token =
             store_->presence->get_current_presence_token();
-        notifier_->on_new_event(pcp::types::StreamKeyType::PRESENCE, token, {},
-                                {delta.room_id});
+        notifier_->on_new_event(pcp::types::StreamKeyType::PRESENCE, token,
+                                std::vector<std::string>{},
+                                std::vector<std::string>{delta.room_id});
       }
       if (federation_queue_) {
         std::set<std::string> hosts =

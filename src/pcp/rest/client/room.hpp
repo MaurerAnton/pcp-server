@@ -158,7 +158,7 @@ class TransactionRestServlet : public pcp::http::RestServlet {
 
  protected:
   // Кэш идемпотентности PUT-запросов (transactions.py:HttpTransactionCache).
-  HttpTransactionCache txns_;
+  RoomHttpTransactionCache txns_;
 };
 
 // ============================================================================

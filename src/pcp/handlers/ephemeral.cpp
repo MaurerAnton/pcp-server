@@ -451,8 +451,8 @@ void FollowerTypingHandler::process_typing_replication_rows(
     typing_notified_rooms_counter()
         .labels(pcp::metrics::LabelValues{server_name_})
         .inc(static_cast<double>(affected_rooms.size()));
-    notifier_->on_new_event(pcp::types::StreamKeyType::TYPING, token, {},
-                            affected_rooms);
+    notifier_->on_new_event(pcp::types::StreamKeyType::TYPING, token,
+                            std::vector<std::string>{}, affected_rooms);
   }
 }
 
@@ -778,8 +778,9 @@ void TypingWriterHandler::push_update_local(
 
   if (changed && notifier_) {
     typing_notified_rooms_counter().labels(pcp::metrics::LabelValues{server_name_}).inc();
-    notifier_->on_new_event(pcp::types::StreamKeyType::TYPING, new_serial, {},
-                            {member.room_id});
+    notifier_->on_new_event(pcp::types::StreamKeyType::TYPING, new_serial,
+                            std::vector<std::string>{},
+                            std::vector<std::string>{member.room_id});
     notifier_->on_new_replication_data();
   }
 }

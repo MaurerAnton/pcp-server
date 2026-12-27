@@ -545,19 +545,18 @@ TEST_F(StorageHandlersFixture, E2eeDeviceKeysOtksCrossSigningAndRoomBackups) {
                                        int64_t fwd_count,
                                        bool verified,
                                        const std::string& email) {
-    return Json{
-        {"rooms",
-         Json{{room_id,
-               Json{{"sessions",
-                     Json{{"sess1",
-                           Json{{"first_message_index", first_msg_idx},
-                                {"forwarded_count", fwd_count},
-                                {"is_verified", verified},
-                                {"session_data",
-                                 Json{{"ephemeral", email},
-                                      {"ciphertext", "ct_new"},
-                                      {"mac", "mac_new"}}}}}}}}}}}}},
-    };
+    Json upload = Json::object();
+    Json session = Json::object();
+    session["first_message_index"] = first_msg_idx;
+    session["forwarded_count"] = fwd_count;
+    session["is_verified"] = verified;
+    Json session_data = Json::object();
+    session_data["ephemeral"] = email;
+    session_data["ciphertext"] = "ct_new";
+    session_data["mac"] = "mac_new";
+    session["session_data"] = std::move(session_data);
+    upload["rooms"][room_id]["sessions"]["sess1"] = std::move(session);
+    return upload;
   };
 
   const Json up2 = room_keys_h->upload_room_keys(

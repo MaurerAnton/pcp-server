@@ -56,6 +56,18 @@ inline bool matches_wildcard(const char* actual_value, const char* filter_value)
   return actual_value != nullptr && filter_value != nullptr &&
          matches_wildcard(std::string_view(actual_value), std::string_view(filter_value));
 }
+inline bool matrix_room_id_validator(const std::string& room_id) noexcept {
+  return matrix_room_id_validator(std::string_view(room_id));
+}
+inline bool matrix_user_id_validator(const std::string& user_id) noexcept {
+  return matrix_user_id_validator(std::string_view(user_id));
+}
+inline bool matches_wildcard(const std::string& actual_value, std::string_view filter_value) noexcept {
+  return matches_wildcard(std::string_view(actual_value), filter_value);
+}
+inline bool matches_wildcard(const std::string& actual_value, const std::string& filter_value) noexcept {
+  return matches_wildcard(std::string_view(actual_value), std::string_view(filter_value));
+}
 
 // Валидация JSON-описаний фильтров Matrix согласно Draft-04 схемам Synapse.
 // Выбрасывает SynapseError(400, ...) при любом нарушении схемы.

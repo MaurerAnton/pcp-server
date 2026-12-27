@@ -1,6 +1,12 @@
 #include "pcp/app/app_base.hpp"
 
 #include "pcp/server.hpp"
+#include "pcp/events/utils.hpp"
+#include "pcp/handlers/admin_misc.hpp"
+#include "pcp/handlers/auth.hpp"
+#include "pcp/handlers/external_auth.hpp"
+#include "pcp/push/pushers.hpp"
+#include "pcp/storage/databases/main/datastore.hpp"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
