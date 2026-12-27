@@ -497,7 +497,7 @@ void RegistrationWorkerStore::register_user_txn(
 
 int64_t RegistrationWorkerStore::reg_get_max_stream_id_in_current_state_deltas_txn(
     LoggingTransaction& txn) {
-  txn.execute("SELECT MAX(stream_id) FROM current_state_deltas");
+  txn.execute("SELECT MAX(stream_id) FROM current_state_delta_stream");
   const auto row = txn.fetchone();
   if (!row.has_value() || row->empty() || sql_is_null((*row)[0])) {
     return 0;

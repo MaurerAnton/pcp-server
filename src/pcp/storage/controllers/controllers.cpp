@@ -734,7 +734,7 @@ std::set<std::string> MainStoreBackend::get_latest_event_ids_in_room(
 std::set<std::string> MainStoreBackend::get_state_dag_extremities(
     const std::string& room_id) {
   const auto rows = state_store_->db_pool().simple_select_list(
-      "state_dag_forward_extremities",
+      "msc4242_state_dag_forward_extremities",
       SqlKeyValues{{"room_id", room_id}},
       {"event_id"},
       "get_state_dag_extremities");

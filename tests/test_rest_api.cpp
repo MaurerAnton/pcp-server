@@ -348,8 +348,8 @@ TEST_F(RestApiTest, RegisterLoginAndWhoami) {
   ASSERT_TRUE(reg_init.json.at("flows").is_array());
   bool has_dummy_flow = false;
   for (const auto& flow : reg_init.json.at("flows")) {
-    if (flow.is_array()) {
-      for (const auto& stage : flow) {
+    if (flow.is_object() && flow.contains("stages") && flow.at("stages").is_array()) {
+      for (const auto& stage : flow.at("stages")) {
         if (stage.is_string() && stage.get<std::string>() == "m.login.dummy") {
           has_dummy_flow = true;
         }
