@@ -3759,7 +3759,9 @@ void HomeServer::setup() {
   (void)get_federation_client();
   (void)get_federation_sender();
   (void)get_media_repository();
-  (void)get_media_repository_resource();
+  if (config_->media.can_load_media_repo) {
+    (void)get_media_repository_resource();
+  }
   (void)get_application_service_api();
   (void)get_application_service_scheduler();
   (void)get_push_send_email_handler();
@@ -3997,8 +3999,9 @@ void HomeServer::start_listening() {
         mount_resource_at_path(root, "/_matrix/key", fed_res);
       }
 
-      if (resource_names.contains("media") ||
-          resource_names.contains("client")) {
+      if ((resource_names.contains("media") ||
+           resource_names.contains("client")) &&
+          config_->media.can_load_media_repo) {
         auto media_res = get_media_repository_resource();
         mount_resource_at_path(root, "/_matrix/media", media_res);
         mount_resource_at_path(root, "/_matrix/client/v1/media", media_res);
