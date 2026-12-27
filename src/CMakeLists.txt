@@ -39,6 +39,30 @@ set(PCP_SOURCES
   pcp/federation/federation_client.cpp
   pcp/federation/federation_server.cpp
   pcp/federation/sender.cpp
+  pcp/handlers/admin_misc.cpp
+  pcp/handlers/auth.cpp
+  pcp/handlers/device.cpp
+  pcp/handlers/discovery.cpp
+  pcp/handlers/e2e_keys.cpp
+  pcp/handlers/ephemeral.cpp
+  pcp/handlers/external_auth.cpp
+  pcp/handlers/federation.cpp
+  pcp/handlers/federation_event.cpp
+  pcp/handlers/identity_email.cpp
+  pcp/handlers/initial_sync.cpp
+  pcp/handlers/message.cpp
+  pcp/handlers/pagination_events.cpp
+  pcp/handlers/presence.cpp
+  pcp/handlers/profile_account_data.cpp
+  pcp/handlers/register_account.cpp
+  pcp/handlers/room.cpp
+  pcp/handlers/room_member.cpp
+  pcp/handlers/search_relations.cpp
+  pcp/handlers/sliding_sync.cpp
+  pcp/handlers/sliding_sync_extensions.cpp
+  pcp/handlers/sliding_sync_room_lists.cpp
+  pcp/handlers/sso.cpp
+  pcp/handlers/sync.cpp
   pcp/http/client.cpp
   pcp/http/matrixfederationclient.cpp
   pcp/http/server.cpp
