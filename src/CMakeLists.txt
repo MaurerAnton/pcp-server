@@ -87,6 +87,20 @@ set(PCP_SOURCES
   pcp/replication/tcp/handler.cpp
   pcp/replication/tcp/protocol.cpp
   pcp/replication/tcp/streams.cpp
+  pcp/rest/admin/ops.cpp
+  pcp/rest/admin/rooms_media.cpp
+  pcp/rest/admin/users.cpp
+  pcp/rest/client/auth_account.cpp
+  pcp/rest/client/e2ee_devices.cpp
+  pcp/rest/client/profile_push_misc.cpp
+  pcp/rest/client/room.cpp
+  pcp/rest/client/room_extras.cpp
+  pcp/rest/client/state_ephemeral.cpp
+  pcp/rest/client/sync.cpp
+  pcp/rest/key/v2/key_resources.cpp
+  pcp/rest/media/media_resources.cpp
+  pcp/rest/synapse_extra.cpp
+  pcp/server.cpp
   pcp/server_notices/server_notices.cpp
   pcp/state/acl.cpp
   pcp/state/state_handler.cpp
