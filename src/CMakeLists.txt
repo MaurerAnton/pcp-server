@@ -47,6 +47,49 @@ set(PCP_SOURCES
   pcp/state/state_handler.cpp
   pcp/state/v1.cpp
   pcp/state/v2.cpp
+  pcp/storage/background_updates.cpp
+  pcp/storage/base.cpp
+  pcp/storage/controllers/controllers.cpp
+  pcp/storage/database.cpp
+  pcp/storage/databases/databases.cpp
+  pcp/storage/databases/main/account_data.cpp
+  pcp/storage/databases/main/admin_misc_stores.cpp
+  pcp/storage/databases/main/appservice_ips_lock.cpp
+  pcp/storage/databases/main/datastore.cpp
+  pcp/storage/databases/main/deviceinbox.cpp
+  pcp/storage/databases/main/devices.cpp
+  pcp/storage/databases/main/directory.cpp
+  pcp/storage/databases/main/e2e_room_keys.cpp
+  pcp/storage/databases/main/end_to_end_keys.cpp
+  pcp/storage/databases/main/event_federation.cpp
+  pcp/storage/databases/main/event_push_actions.cpp
+  pcp/storage/databases/main/events.cpp
+  pcp/storage/databases/main/events_bg_updates.cpp
+  pcp/storage/databases/main/events_worker.cpp
+  pcp/storage/databases/main/keys.cpp
+  pcp/storage/databases/main/media_repository.cpp
+  pcp/storage/databases/main/msc_stores.cpp
+  pcp/storage/databases/main/profile_filtering_tags.cpp
+  pcp/storage/databases/main/push_rule_pusher.cpp
+  pcp/storage/databases/main/receipts_presence.cpp
+  pcp/storage/databases/main/registration.cpp
+  pcp/storage/databases/main/relations.cpp
+  pcp/storage/databases/main/room.cpp
+  pcp/storage/databases/main/roommember.cpp
+  pcp/storage/databases/main/search.cpp
+  pcp/storage/databases/main/sliding_sync.cpp
+  pcp/storage/databases/main/state.cpp
+  pcp/storage/databases/main/stats_mau_metrics.cpp
+  pcp/storage/databases/main/stream.cpp
+  pcp/storage/databases/main/transactions_cache.cpp
+  pcp/storage/databases/main/user_directory.cpp
+  pcp/storage/databases/state/store.cpp
+  pcp/storage/engines/postgres.cpp
+  pcp/storage/engines/sqlite.cpp
+  pcp/storage/prepare_database.cpp
+  pcp/storage/types.cpp
+  pcp/storage/util/id_generators.cpp
+  pcp/storage/util/sequence.cpp
   pcp/types/rest_types.cpp
   pcp/types/sliding_sync.cpp
   pcp/types/state.cpp
