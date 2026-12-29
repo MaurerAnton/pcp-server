@@ -473,7 +473,7 @@ TEST_F(RestApiTest, CreateRoomSendMessageAndSync) {
   // GET /sync?timeout=0 (без since — initial sync)
   const auto sync_resp =
       dispatch("GET", "/_matrix/client/v3/sync", "timeout=0", alice.access_token);
-  ASSERT_EQ(sync_resp.status, 200) << sync_resp.response.body;
+  ASSERT_EQ(sync_resp.status, 200) << sync_resp.json.dump();
   const std::string next_batch = sync_resp.json.value("next_batch", "");
   ASSERT_FALSE(next_batch.empty());
 
@@ -659,7 +659,7 @@ TEST_F(RestApiTest, DevicesAndProfileEndpoints) {
            {"identifier", Json{{"type", "m.id.user"}, {"user", "alice"}}},
            {"password", "AlicePass!23"},
            {"device_id", "DEV_SECOND"}});
-  ASSERT_EQ(login2.status, 200) << login2.response.body;
+  ASSERT_EQ(login2.status, 200) << login2.json.dump();
   const std::string second_token = login2.json.value("access_token", "");
   ASSERT_FALSE(second_token.empty());
 

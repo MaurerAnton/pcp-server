@@ -4348,7 +4348,7 @@ void HomeServer::shutdown() {
   {
     std::vector<std::future<void>> remaining_futures;
     {
-      std::lock_guard<std::mutex> lock(bg_mutex_);
+      std::lock_guard<std::mutex> lock(lifecycle_mutex_);
       remaining_futures.swap(background_futures_);
     }
     for (auto& fut : remaining_futures) {
