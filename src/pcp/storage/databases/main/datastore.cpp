@@ -40,6 +40,7 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -844,6 +845,78 @@ DataStore::DataStore(
     events = std::make_shared<PersistEventsStore>(
         db_pool_, *events_worker, clock, config, std::move(persist_hooks));
   }
+
+  // Подключаем единый SharedCacheRegistry ко всем под-сторам, чтобы кросс-сторовые
+  // вызовы attempt_to_invalidate_cache / invalidate_state_caches находили кэши
+  // в любом другом под-сторе (как при множественном наследовании в Python Synapse).
+  shared_cache_registry_ = std::make_shared<SharedCacheRegistry>();
+  attach_shared_cache_registry(shared_cache_registry_);
+
+  auto attach_if_store = [this](const auto& ptr) {
+    if constexpr (std::is_base_of_v<
+                      SQLBaseStore,
+                      std::remove_cv_t<std::remove_reference_t<decltype(*ptr)>>>) {
+      if (ptr != nullptr) {
+        ptr->attach_shared_cache_registry(shared_cache_registry_);
+      }
+    }
+  };
+
+  attach_if_store(events_bg_updates);
+  attach_if_store(events_worker);
+  attach_if_store(events);
+  attach_if_store(forward_extremities);
+  attach_if_store(room);
+  attach_if_store(roommember);
+  attach_if_store(registration);
+  attach_if_store(devices);
+  attach_if_store(deviceinbox);
+  attach_if_store(session);
+  attach_if_store(ui_auth);
+  attach_if_store(e2e_keys);
+  attach_if_store(e2e_room_keys);
+  attach_if_store(federation);
+  attach_if_store(stream);
+  attach_if_store(push_actions);
+  attach_if_store(push_rules);
+  attach_if_store(pushers);
+  attach_if_store(receipts);
+  attach_if_store(presence);
+  attach_if_store(account_data);
+  attach_if_store(profile);
+  attach_if_store(filtering);
+  attach_if_store(tags);
+  attach_if_store(user_directory);
+  attach_if_store(user_erasure);
+  attach_if_store(relations);
+  attach_if_store(search);
+  attach_if_store(sliding_sync);
+  attach_if_store(media);
+  attach_if_store(appservice);
+  attach_if_store(appservice_txns);
+  attach_if_store(client_ips);
+  attach_if_store(stats);
+  attach_if_store(mau);
+  attach_if_store(metrics);
+  attach_if_store(task_scheduler);
+  attach_if_store(locks);
+  attach_if_store(transactions);
+  attach_if_store(cache);
+  attach_if_store(directory);
+  attach_if_store(rejections);
+  attach_if_store(keys);
+  attach_if_store(signatures);
+  attach_if_store(openid);
+  attach_if_store(purge);
+  attach_if_store(censor);
+  attach_if_store(experimental_features);
+  attach_if_store(announcements);
+  attach_if_store(msc.thread_subscriptions);
+  attach_if_store(msc.sticky_events);
+  attach_if_store(msc.delayed_events);
+
+  // Повторно привязываем state / state_deltas (их полные типы видны в databases.cpp).
+  detail::wire_state_dependent_callbacks(*this);
 }
 
 DataStore::DataStore(

@@ -2866,7 +2866,7 @@ RoomForgetterHandler::~RoomForgetterHandler() {
   shutdown();
 }
 
-void RoomForgetterHandler::shutdown() {
+void RoomForgetterHandler::request_stop() noexcept {
   if (alive_) {
     alive_->store(false, std::memory_order_release);
   }
@@ -2879,6 +2879,10 @@ void RoomForgetterHandler::shutdown() {
     }
     initial_call_.reset();
   }
+}
+
+void RoomForgetterHandler::shutdown() {
+  request_stop();
   std::vector<std::future<void>> to_wait;
   {
     std::lock_guard<std::mutex> lock(worker_mutex_);
@@ -2899,6 +2903,13 @@ bool RoomForgetterHandler::is_mine_id(std::string_view entity_id) const noexcept
 }
 
 void RoomForgetterHandler::notify_new_event() {
+  if (!alive_ || !alive_->load(std::memory_order_acquire)) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(worker_mutex_);
+  if (!alive_ || !alive_->load(std::memory_order_acquire)) {
+    return;
+  }
   bool expected = false;
   if (!is_processing_.compare_exchange_strong(
           expected, true, std::memory_order_acq_rel,
@@ -2922,7 +2933,6 @@ void RoomForgetterHandler::notify_new_event() {
     is_processing_.store(false, std::memory_order_release);
   });
 
-  std::lock_guard<std::mutex> lock(worker_mutex_);
   std::erase_if(bg_futures_, [](const std::future<void>& fut) {
     return !fut.valid() ||
            fut.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
@@ -2931,12 +2941,18 @@ void RoomForgetterHandler::notify_new_event() {
 }
 
 void RoomForgetterHandler::_unsafe_process() {
+  if (!alive_ || !alive_->load(std::memory_order_acquire)) {
+    return;
+  }
   if (!store_ || !store_->roommember || !store_->room) {
     return;
   }
 
   if (!pos_.has_value()) {
     pos_ = store_->roommember->get_room_forgetter_stream_pos();
+    if (!alive_ || !alive_->load(std::memory_order_acquire)) {
+      return;
+    }
     const std::int64_t room_max_stream_ordering =
         store_->get_room_max_stream_ordering();
     if (*pos_ > room_max_stream_ordering) {
@@ -2955,6 +2971,9 @@ void RoomForgetterHandler::_unsafe_process() {
     // включении в будущем сервер не удалил все ранее покинутые комнаты.
     if (clock_ != nullptr) {
       clock_->sleep(0.5);
+    }
+    if (!alive_ || !alive_->load(std::memory_order_acquire)) {
+      return;
     }
     pos_ = store_->get_room_max_stream_ordering();
     store_->roommember->update_room_forgetter_stream_pos(*pos_);

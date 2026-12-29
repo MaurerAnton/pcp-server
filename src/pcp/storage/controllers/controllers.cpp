@@ -3378,6 +3378,18 @@ StatsStorageController::get_room_db_size_estimate() {
 // StorageControllers (__init__.py)
 // ============================================================================
 
+void EventsPersistenceStorageController::shutdown() {
+  if (event_persist_queue_ != nullptr) {
+    event_persist_queue_->wait_all_idle();
+  }
+}
+
+void StorageControllers::shutdown() {
+  if (persistence != nullptr) {
+    persistence->shutdown();
+  }
+}
+
 StorageControllers::StorageControllers(ControllerRuntime runtime,
                                        Databases stores)
     : main(stores.main),

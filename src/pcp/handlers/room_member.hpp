@@ -840,6 +840,10 @@ class RoomForgetterHandler : public StateDeltasHandler {
   RoomForgetterHandler(const RoomForgetterHandler&) = delete;
   RoomForgetterHandler& operator=(const RoomForgetterHandler&) = delete;
 
+  // Неблокирующий сигнал остановки фонового обработчика (вызывается ДО
+  // clock_->shutdown(), чтобы проснувшийся из sleep() поток сразу вышел).
+  void request_stop() noexcept;
+
   // Останавливает отложенный запуск и дожидается завершения фонового цикла.
   void shutdown();
 

@@ -685,6 +685,9 @@ class EventsPersistenceStorageController {
   // Пересчитывает и сохраняет текущее состояние комнаты через очередь комнаты.
   void update_current_state(const std::string& room_id);
 
+  // Дожидается завершения всех активных фоновых задач сохранения событий.
+  void shutdown();
+
   // Внутренние и тестируемые методы расчёта состояния, extremities и дельт.
   [[nodiscard]] std::unordered_map<std::string, std::string>
   _process_event_persist_queue_task(const std::string& room_id,
@@ -861,6 +864,9 @@ class StorageControllers {
  public:
   StorageControllers(ControllerRuntime runtime, Databases stores);
   ~StorageControllers() = default;
+
+  // Дожидается завершения фоновых задач контроллеров перед закрытием БД.
+  void shutdown();
 
   std::shared_ptr<MainStoreBackend> main;
   std::shared_ptr<PurgeEventsStorageController> purge_events;

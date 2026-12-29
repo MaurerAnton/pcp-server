@@ -4106,6 +4106,17 @@ void HomeServer::shutdown() {
     }
   }
 
+  // 1b. Неблокирующе сигнализируем фоновым циклам об остановке ДО clock_->shutdown(),
+  // чтобы проснувшиеся из sleep() потоки немедленно завершались без обращений к БД.
+  if (room_forgetter_handler_) {
+    try {
+      room_forgetter_handler_->request_stop();
+    } catch (const std::exception& e) {
+      server_logger()->error("Error signalling RoomForgetterHandler stop: {}",
+                             e.what());
+    }
+  }
+
   // 2. Запускаем пользовательские и подсистемные асинхронные, затем синхронные
   // shutdown-обработчики в порядке LIFO (как в Synapse reactor shutdown hooks).
   std::vector<std::function<void()>> async_hooks;
@@ -4219,6 +4230,30 @@ void HomeServer::shutdown() {
     safe_call("RoomForgetterHandler",
               [&]() { room_forgetter_handler_->shutdown(); });
   }
+  if (device_handler_) {
+    safe_call("DeviceHandler", [&]() { device_handler_->shutdown(); });
+  }
+  if (device_message_handler_) {
+    safe_call("DeviceMessageHandler",
+              [&]() { device_message_handler_->shutdown(); });
+  }
+  if (deactivate_account_handler_) {
+    safe_call("DeactivateAccountHandler",
+              [&]() { deactivate_account_handler_->shutdown(); });
+  }
+  if (federation_handler_) {
+    safe_call("FederationHandler", [&]() { federation_handler_->shutdown(); });
+  }
+  if (federation_event_handler_) {
+    safe_call("FederationEventHandler",
+              [&]() { federation_event_handler_->shutdown(); });
+  }
+  if (sso_handler_) {
+    safe_call("SsoHandler", [&]() { sso_handler_->shutdown(); });
+  }
+  if (saml_handler_) {
+    safe_call("SamlHandler", [&]() { saml_handler_->shutdown(); });
+  }
   if (federation_handler_) {
     safe_call("FederationHandler", [&]() { federation_handler_->shutdown(); });
   }
@@ -4304,6 +4339,27 @@ void HomeServer::shutdown() {
       reg->unregister_hooks_for_homeserver(hostname_);
     }
   });
+
+  // 5b. Дожидаемся фоновых задач контроллеров сохранения и оставшихся futures.
+  if (storage_controllers_) {
+    safe_call("StorageControllers",
+              [&]() { storage_controllers_->shutdown(); });
+  }
+  {
+    std::vector<std::future<void>> remaining_futures;
+    {
+      std::lock_guard<std::mutex> lock(bg_mutex_);
+      remaining_futures.swap(background_futures_);
+    }
+    for (auto& fut : remaining_futures) {
+      if (fut.valid()) {
+        try {
+          fut.wait();
+        } catch (const std::exception&) {
+        }
+      }
+    }
+  }
 
   // 6. Закрываем контроллеры и пулы соединений БД последними.
   if (datastores_) {

@@ -874,11 +874,9 @@ void Sqlite3Connection::close() {
   }
 #ifdef PCP_HAS_SQLITE
   if (db_ != nullptr) {
-    // Финализируем незакрытые выражения перед закрытием соединения.
-    sqlite3_stmt* stmt = nullptr;
-    while ((stmt = sqlite3_next_stmt(db_, nullptr)) != nullptr) {
-      sqlite3_finalize(stmt);
-    }
+    // Используем sqlite3_close_v2: если какой-либо Sqlite3Cursor ещё не успел
+    // финализировать свой sqlite3_stmt*, SQLite безопасно завершит закрытие
+    // после его финализации без риска двойного sqlite3_finalize.
     sqlite3_close_v2(db_);
     db_ = nullptr;
   }

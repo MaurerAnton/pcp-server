@@ -161,6 +161,38 @@ struct CacheInvalidator {
   std::function<void()> invalidate_all;
 };
 
+// ============================================================================
+// SharedCacheRegistry — единый потокобезопасный реестр кэшей всех под-сторов
+// DataStore (эквивалент единого пространства имён кэшей в Python DataStore).
+// ============================================================================
+
+class SharedCacheRegistry {
+ public:
+  void register_local(const void* owner,
+                      const std::string& cache_name,
+                      CacheInvalidator invalidator);
+  void register_external(const void* owner,
+                         const std::string& cache_name,
+                         CacheInvalidator invalidator);
+  void unregister_owner(const void* owner) noexcept;
+
+  // Инвалидирует все зарегистрированные кэши с именем `cache_name` по ключу
+  // (или целиком, если `key == std::nullopt`). Возвращает true, если найден
+  // хотя бы один обработчик.
+  bool attempt_invalidate(const std::string& cache_name,
+                          const std::optional<CacheKey>& key) const;
+
+ private:
+  struct Entry {
+    const void* owner = nullptr;
+    CacheInvalidator invalidator;
+  };
+
+  mutable std::mutex mutex_;
+  std::unordered_map<std::string, std::vector<Entry>> local_entries_;
+  std::unordered_map<std::string, std::vector<Entry>> external_entries_;
+};
+
 // Событие инвалидации кэша, передаваемое по потоку CacheInvalidationStream.
 struct CacheInvalidationEvent {
   int64_t stream_id = 0;
@@ -241,7 +273,7 @@ class SQLBaseStore {
       std::string server_name = "",
       std::shared_ptr<CacheInvalidationStream> cache_invalidation_stream = nullptr);
 
-  virtual ~SQLBaseStore() = default;
+  virtual ~SQLBaseStore();
 
   SQLBaseStore(const SQLBaseStore&) = delete;
   SQLBaseStore& operator=(const SQLBaseStore&) = delete;
@@ -310,6 +342,16 @@ class SQLBaseStore {
   void register_external_cached_function(const std::string& cache_name,
                                          CacheInvalidator invalidator);
 
+  // Подключает под-стор к общему реестру кэшей DataStore, чтобы вызовы
+  // attempt_to_invalidate_cache из любого под-стора находили кэши других под-сторов.
+  void attach_shared_cache_registry(
+      std::shared_ptr<SharedCacheRegistry> registry);
+
+  [[nodiscard]] const std::shared_ptr<SharedCacheRegistry>&
+  shared_cache_registry() const noexcept {
+    return shared_cache_registry_;
+  }
+
   // Пытается инвалидировать кэш по имени (если key == nullopt — очищает весь кэш).
   // Возвращает true, если кэш с таким именем зарегистрирован.
   bool attempt_to_invalidate_cache(
@@ -364,6 +406,7 @@ class SQLBaseStore {
   mutable std::mutex caches_mutex_;
   std::unordered_map<std::string, CacheInvalidator> local_caches_;
   std::unordered_map<std::string, CacheInvalidator> external_cached_functions_;
+  std::shared_ptr<SharedCacheRegistry> shared_cache_registry_;
 };
 
 }  // namespace pcp::storage

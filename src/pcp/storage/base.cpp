@@ -170,8 +170,110 @@ std::vector<CacheInvalidationEvent> CacheInvalidationStream::events_since(
 }
 
 // ============================================================================
+// SharedCacheRegistry
+// ============================================================================
+
+void SharedCacheRegistry::register_local(const void* owner,
+                                         const std::string& cache_name,
+                                         CacheInvalidator invalidator) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto& vec = local_entries_[cache_name];
+  for (auto& entry : vec) {
+    if (entry.owner == owner) {
+      entry.invalidator = std::move(invalidator);
+      return;
+    }
+  }
+  vec.push_back(Entry{owner, std::move(invalidator)});
+}
+
+void SharedCacheRegistry::register_external(const void* owner,
+                                            const std::string& cache_name,
+                                            CacheInvalidator invalidator) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto& vec = external_entries_[cache_name];
+  for (auto& entry : vec) {
+    if (entry.owner == owner) {
+      entry.invalidator = std::move(invalidator);
+      return;
+    }
+  }
+  vec.push_back(Entry{owner, std::move(invalidator)});
+}
+
+void SharedCacheRegistry::unregister_owner(const void* owner) noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto erase_from = [owner](auto& table) {
+    for (auto it = table.begin(); it != table.end();) {
+      auto& vec = it->second;
+      vec.erase(std::remove_if(vec.begin(), vec.end(),
+                               [owner](const Entry& e) {
+                                 return e.owner == owner;
+                               }),
+                vec.end());
+      if (vec.empty()) {
+        it = table.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  };
+  erase_from(local_entries_);
+  erase_from(external_entries_);
+}
+
+bool SharedCacheRegistry::attempt_invalidate(
+    const std::string& cache_name,
+    const std::optional<CacheKey>& key) const {
+  std::vector<CacheInvalidator> matched;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (const auto it = local_entries_.find(cache_name);
+        it != local_entries_.end()) {
+      for (const auto& entry : it->second) {
+        matched.push_back(entry.invalidator);
+      }
+    }
+    if (const auto ext_it = external_entries_.find(cache_name);
+        ext_it != external_entries_.end()) {
+      for (const auto& entry : ext_it->second) {
+        matched.push_back(entry.invalidator);
+      }
+    }
+  }
+
+  if (matched.empty()) {
+    return false;
+  }
+
+  for (const auto& invalidator : matched) {
+    if (!key.has_value()) {
+      if (invalidator.invalidate_all) {
+        invalidator.invalidate_all();
+      }
+    } else {
+      if (invalidator.invalidate_local) {
+        invalidator.invalidate_local(*key);
+      }
+    }
+  }
+  return true;
+}
+
+// ============================================================================
 // SQLBaseStore (перевод synapse/storage/_base.py)
 // ============================================================================
+
+SQLBaseStore::~SQLBaseStore() {
+  std::shared_ptr<SharedCacheRegistry> registry;
+  {
+    std::lock_guard<std::mutex> lock(caches_mutex_);
+    registry = std::move(shared_cache_registry_);
+  }
+  if (registry != nullptr) {
+    registry->unregister_owner(this);
+  }
+}
 
 SQLBaseStore::SQLBaseStore(
     std::shared_ptr<DatabasePool> database,
@@ -247,32 +349,90 @@ void SQLBaseStore::process_replication_position(
 
 void SQLBaseStore::register_cache(const std::string& cache_name,
                                   CacheInvalidator invalidator) {
-  std::lock_guard<std::mutex> lock(caches_mutex_);
-  local_caches_[cache_name] = std::move(invalidator);
+  std::shared_ptr<SharedCacheRegistry> registry;
+  CacheInvalidator copy_for_registry = invalidator;
+  {
+    std::lock_guard<std::mutex> lock(caches_mutex_);
+    local_caches_[cache_name] = std::move(invalidator);
+    registry = shared_cache_registry_;
+  }
+  if (registry != nullptr) {
+    registry->register_local(this, cache_name, std::move(copy_for_registry));
+  }
 }
 
 void SQLBaseStore::register_external_cached_function(
     const std::string& cache_name,
     CacheInvalidator invalidator) {
-  std::lock_guard<std::mutex> lock(caches_mutex_);
-  external_cached_functions_[cache_name] = std::move(invalidator);
+  std::shared_ptr<SharedCacheRegistry> registry;
+  CacheInvalidator copy_for_registry = invalidator;
+  {
+    std::lock_guard<std::mutex> lock(caches_mutex_);
+    external_cached_functions_[cache_name] = std::move(invalidator);
+    registry = shared_cache_registry_;
+  }
+  if (registry != nullptr) {
+    registry->register_external(this, cache_name, std::move(copy_for_registry));
+  }
+}
+
+void SQLBaseStore::attach_shared_cache_registry(
+    std::shared_ptr<SharedCacheRegistry> registry) {
+  std::shared_ptr<SharedCacheRegistry> previous;
+  std::unordered_map<std::string, CacheInvalidator> local_copy;
+  std::unordered_map<std::string, CacheInvalidator> external_copy;
+  {
+    std::lock_guard<std::mutex> lock(caches_mutex_);
+    if (shared_cache_registry_ == registry) {
+      return;
+    }
+    previous = std::move(shared_cache_registry_);
+    shared_cache_registry_ = registry;
+    local_copy = local_caches_;
+    external_copy = external_cached_functions_;
+  }
+  if (previous != nullptr) {
+    previous->unregister_owner(this);
+  }
+  if (registry != nullptr) {
+    for (auto& [name, inv] : local_copy) {
+      registry->register_local(this, name, std::move(inv));
+    }
+    for (auto& [name, inv] : external_copy) {
+      registry->register_external(this, name, std::move(inv));
+    }
+  }
 }
 
 bool SQLBaseStore::attempt_to_invalidate_cache(
     const std::string& cache_name,
     const std::optional<CacheKey>& key) {
+  std::shared_ptr<SharedCacheRegistry> registry;
   CacheInvalidator invalidator;
+  bool found_local = false;
   {
     std::lock_guard<std::mutex> lock(caches_mutex_);
-    if (const auto it = local_caches_.find(cache_name);
-        it != local_caches_.end()) {
-      invalidator = it->second;
-    } else if (const auto ext_it = external_cached_functions_.find(cache_name);
-               ext_it != external_cached_functions_.end()) {
-      invalidator = ext_it->second;
-    } else {
-      return false;
+    registry = shared_cache_registry_;
+    if (registry == nullptr) {
+      if (const auto it = local_caches_.find(cache_name);
+          it != local_caches_.end()) {
+        invalidator = it->second;
+        found_local = true;
+      } else if (const auto ext_it =
+                     external_cached_functions_.find(cache_name);
+                 ext_it != external_cached_functions_.end()) {
+        invalidator = ext_it->second;
+        found_local = true;
+      }
     }
+  }
+
+  if (registry != nullptr) {
+    return registry->attempt_invalidate(cache_name, key);
+  }
+
+  if (!found_local) {
+    return false;
   }
 
   if (!key.has_value()) {

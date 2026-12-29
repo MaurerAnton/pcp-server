@@ -153,6 +153,16 @@ StateStoresBundle create_state_stores_for_datastore(
 }
 
 void wire_state_dependent_callbacks(DataStore& owner) {
+  if (owner.shared_cache_registry_ != nullptr) {
+    if (owner.state != nullptr) {
+      owner.state->attach_shared_cache_registry(owner.shared_cache_registry_);
+    }
+    if (owner.state_deltas != nullptr) {
+      owner.state_deltas->attach_shared_cache_registry(
+          owner.shared_cache_registry_);
+    }
+  }
+
   if (owner.cache != nullptr && owner.state_deltas != nullptr) {
     owner.cache->attach_curr_state_delta_stream_cache(
         &owner.state_deltas->curr_state_delta_stream_cache());

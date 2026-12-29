@@ -421,6 +421,9 @@ class DataStore : public SQLBaseStore {
   // Хранилища MSC (подписки на треды, sticky-события, отложенные события).
   MscStores msc;
 
+  // Общий потокобезопасный реестр кэшей всех под-сторов DataStore.
+  std::shared_ptr<SharedCacheRegistry> shared_cache_registry_;
+
  private:
   void wire_cross_store_hooks(util::NotifyReplicationCallback notify_replication);
 

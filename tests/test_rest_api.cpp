@@ -470,12 +470,17 @@ TEST_F(RestApiTest, CreateRoomSendMessageAndSync) {
   ASSERT_EQ(send_replay.status, 200);
   EXPECT_EQ(send_replay.json.value("event_id", ""), event_id);
 
-  // GET /sync?timeout=0
-  const auto sync_resp = dispatch(
-      "GET", "/_matrix/client/v3/sync", "timeout=0&since=", alice.access_token);
-  ASSERT_EQ(sync_resp.status, 200);
+  // GET /sync?timeout=0 (без since — initial sync)
+  const auto sync_resp =
+      dispatch("GET", "/_matrix/client/v3/sync", "timeout=0", alice.access_token);
+  ASSERT_EQ(sync_resp.status, 200) << sync_resp.response.body;
   const std::string next_batch = sync_resp.json.value("next_batch", "");
   ASSERT_FALSE(next_batch.empty());
+
+  // Пустой since= отклоняется как невалидный токен (400, как в upstream Synapse).
+  const auto bad_since = dispatch(
+      "GET", "/_matrix/client/v3/sync", "timeout=0&since=", alice.access_token);
+  EXPECT_EQ(bad_since.status, 400);
   EXPECT_TRUE(sync_resp.json.contains("rooms"));
   EXPECT_TRUE(sync_resp.json.contains("account_data"));
   EXPECT_TRUE(sync_resp.json.contains("presence"));
@@ -646,6 +651,18 @@ TEST_F(RestApiTest, DevicesAndProfileEndpoints) {
   const std::string del_session = del_uia.json.value("session", "");
   ASSERT_FALSE(del_session.empty());
 
+  // Логиним второе устройство DEV_SECOND до удаления DEV_MAIN, т.к. удаление
+  // текущего устройства отзывает его токен (upstream synapse/handlers/device.py).
+  const auto login2 = dispatch_json(
+      "POST", "/_matrix/client/v3/login", "",
+      Json{{"type", "m.login.password"},
+           {"identifier", Json{{"type", "m.id.user"}, {"user", "alice"}}},
+           {"password", "AlicePass!23"},
+           {"device_id", "DEV_SECOND"}});
+  ASSERT_EQ(login2.status, 200) << login2.response.body;
+  const std::string second_token = login2.json.value("access_token", "");
+  ASSERT_FALSE(second_token.empty());
+
   // Завершение UIAA по паролю удаляет устройство.
   const auto del_ok = dispatch_json(
       "DELETE", "/_matrix/client/v3/devices/DEV_MAIN", alice.access_token,
@@ -657,34 +674,40 @@ TEST_F(RestApiTest, DevicesAndProfileEndpoints) {
                  {"password", "AlicePass!23"}}}});
   ASSERT_EQ(del_ok.status, 200);
 
-  const auto get_after_del = dispatch(
+  // Токен удалённого устройства DEV_MAIN отозван -> 401 M_UNKNOWN_TOKEN.
+  const auto get_revoked = dispatch(
       "GET", "/_matrix/client/v3/devices/DEV_MAIN", "", alice.access_token);
+  ASSERT_EQ(get_revoked.status, 401);
+
+  // Со второго устройства DEV_SECOND запрос к удалённому DEV_MAIN -> 404.
+  const auto get_after_del = dispatch(
+      "GET", "/_matrix/client/v3/devices/DEV_MAIN", "", second_token);
   ASSERT_EQ(get_after_del.status, 404);
 
   // Профиль: GET/PUT/DELETE /profile/{userId}/displayname и GET /profile/{userId}.
   const std::string profile_path =
       "/_matrix/client/v3/profile/" + alice.user_id;
   const auto prof_put = dispatch_json(
-      "PUT", profile_path + "/displayname", alice.access_token,
+      "PUT", profile_path + "/displayname", second_token,
       Json{{"displayname", "Alice Wonderland"}});
   ASSERT_EQ(prof_put.status, 200);
 
   const auto prof_get_field = dispatch(
-      "GET", profile_path + "/displayname", "", alice.access_token);
+      "GET", profile_path + "/displayname", "", second_token);
   ASSERT_EQ(prof_get_field.status, 200);
   EXPECT_EQ(prof_get_field.json.value("displayname", ""), "Alice Wonderland");
 
   const auto prof_get_all = dispatch(
-      "GET", profile_path, "", alice.access_token);
+      "GET", profile_path, "", second_token);
   ASSERT_EQ(prof_get_all.status, 200);
   EXPECT_EQ(prof_get_all.json.value("displayname", ""), "Alice Wonderland");
 
   const auto prof_del = dispatch(
-      "DELETE", profile_path + "/displayname", "", alice.access_token);
+      "DELETE", profile_path + "/displayname", "", second_token);
   ASSERT_EQ(prof_del.status, 200);
 
   const auto prof_after_del = dispatch(
-      "GET", profile_path + "/displayname", "", alice.access_token);
+      "GET", profile_path + "/displayname", "", second_token);
   ASSERT_EQ(prof_after_del.status, 200);
   EXPECT_TRUE(prof_after_del.json.value("displayname", "").empty());
 }
@@ -722,11 +745,19 @@ TEST_F(RestApiTest, PresenceAndPushRulesEndpoints) {
   ASSERT_EQ(put_other.status, 403);
   EXPECT_EQ(put_other.json.value("errcode", ""), pcp::api::Codes::FORBIDDEN);
 
-  // GET /pushrules/ (без завершающего слэша -> 400 M_UNRECOGNIZED).
+  // GET /pushrules без завершающего слэша не матчится на роут -> 404 M_UNRECOGNIZED
+  // (upstream synapse/rest/client/push_rule.py), а /pushrules/global без
+  // завершающего слэша -> 400 M_UNRECOGNIZED (trailing slash error).
   const auto no_slash =
       dispatch("GET", "/_matrix/client/v3/pushrules", "", alice.access_token);
-  ASSERT_EQ(no_slash.status, 400);
+  ASSERT_EQ(no_slash.status, 404);
   EXPECT_EQ(no_slash.json.value("errcode", ""),
+            pcp::api::Codes::UNRECOGNIZED);
+
+  const auto scope_no_slash = dispatch(
+      "GET", "/_matrix/client/v3/pushrules/global", "", alice.access_token);
+  ASSERT_EQ(scope_no_slash.status, 400);
+  EXPECT_EQ(scope_no_slash.json.value("errcode", ""),
             pcp::api::Codes::UNRECOGNIZED);
 
   // GET /pushrules/ (с завершающим слэшем -> 200).

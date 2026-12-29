@@ -675,6 +675,7 @@ TEST_F(StorageHandlersFixture, CreateRoomEventsCurrentStateAndStreamOrdering) {
   const Json msg1_dict = Json{
       {"type", "m.room.message"},
       {"room_id", room_id},
+      {"sender", alice.user_id},
       {"content", Json{{"msgtype", "m.text"}, {"body", "First message"}}},
   };
   const auto [ev1, stream_id_1] = ec_h->create_and_send_nonmember_event(
@@ -694,6 +695,7 @@ TEST_F(StorageHandlersFixture, CreateRoomEventsCurrentStateAndStreamOrdering) {
   const Json msg2_dict = Json{
       {"type", "m.room.message"},
       {"room_id", room_id},
+      {"sender", alice.user_id},
       {"content", Json{{"msgtype", "m.text"}, {"body", "Second message"}}},
   };
   const auto [ev2, stream_id_2] = ec_h->create_and_send_nonmember_event(
@@ -811,6 +813,7 @@ TEST_F(StorageHandlersFixture, SyncHandlerInitialIncrementalAndInvited) {
           alice.requester,
           Json{{"type", "m.room.message"},
                {"room_id", room_id},
+               {"sender", alice.user_id},
                {"content",
                 Json{{"msgtype", "m.text"}, {"body", "Incremental message"}}}},
           std::nullopt, std::nullopt, /*ratelimit=*/false, "txn-sync-1");
@@ -874,6 +877,7 @@ TEST_F(StorageHandlersFixture, ReceiptsTypingPresencePushersFiltersTagsPushRules
           alice.requester,
           Json{{"type", "m.room.message"},
                {"room_id", room_id},
+               {"sender", alice.user_id},
                {"content", Json{{"msgtype", "m.text"}, {"body", "Read me"}}}},
           std::nullopt, std::nullopt, /*ratelimit=*/false, "txn-r-1");
   ASSERT_NE(ev, nullptr);
@@ -1049,6 +1053,7 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
       alice.requester,
       Json{{"type", "m.room.message"},
            {"room_id", room_id},
+           {"sender", alice.user_id},
            {"content", Json{{"msgtype", "m.text"}, {"body", "Original"}}}},
       std::nullopt, std::nullopt, /*ratelimit=*/false, "rel-orig");
   ASSERT_NE(orig, nullptr);
@@ -1059,6 +1064,7 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
       alice.requester,
       Json{{"type", "m.room.message"},
            {"room_id", room_id},
+           {"sender", alice.user_id},
            {"content",
             Json{{"msgtype", "m.text"},
                  {"body", "* Edited text"},
@@ -1085,6 +1091,7 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
   const Json reaction_dict = Json{
       {"type", "m.reaction"},
       {"room_id", room_id},
+      {"sender", bob.user_id},
       {"content",
        Json{{"m.relates_to",
              Json{{"rel_type", "m.annotation"},
@@ -1121,6 +1128,7 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
           bob.requester,
           Json{{"type", "m.room.message"},
                {"room_id", room_id},
+               {"sender", bob.user_id},
                {"content",
                 Json{{"msgtype", "m.text"},
                      {"body", "Thread reply"},
@@ -1153,6 +1161,7 @@ TEST_F(StorageHandlersFixture, RelationsThreadsDirectoryAndUserDirectorySearch) 
       alice.requester,
       Json{{"type", "m.room.message"},
            {"room_id", room_id},
+           {"sender", alice.user_id},
            {"content",
             Json{{"msgtype", "m.text"},
                  {"body", "See original"},

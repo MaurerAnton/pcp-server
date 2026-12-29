@@ -2227,8 +2227,12 @@ void DatabasePool::release_slot(PooledSlot&& slot) noexcept {
     }
     metrics_state_->total.store(total_connections_, std::memory_order_relaxed);
     metrics_state_->working.store(active_connections_, std::memory_order_relaxed);
+    if (!running_.load(std::memory_order_acquire) && active_connections_ == 0) {
+      pool_cv_.notify_all();
+    } else {
+      pool_cv_.notify_one();
+    }
   }
-  pool_cv_.notify_one();
 }
 
 void DatabasePool::reconnect_slot(PooledSlot& slot) {
@@ -2407,9 +2411,19 @@ void DatabasePool::close() {
     clock_->cancel_call_later(check_call, /*ignore_errs=*/true);
   }
 
+  // Будим ожидающих в acquire_slot(), чтобы они получили InterfaceError,
+  // и дожидаемся возврата активных соединений перед их закрытием.
+  if (was_running) {
+    pool_cv_.notify_all();
+  }
+
   std::deque<PooledSlot> to_close;
   {
-    std::lock_guard<std::mutex> lock(pool_mutex_);
+    std::unique_lock<std::mutex> lock(pool_mutex_);
+    if (active_connections_ > 0) {
+      pool_cv_.wait_for(lock, std::chrono::seconds(5),
+                        [this]() { return active_connections_ == 0; });
+    }
     to_close.swap(idle_slots_);
     if (total_connections_ >= to_close.size()) {
       total_connections_ -= to_close.size();
@@ -2417,9 +2431,6 @@ void DatabasePool::close() {
       total_connections_ = 0;
     }
     metrics_state_->total.store(total_connections_, std::memory_order_relaxed);
-  }
-  if (was_running) {
-    pool_cv_.notify_all();
   }
 
   for (auto& slot : to_close) {
